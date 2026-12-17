@@ -8,19 +8,23 @@ Made for OpenGame Game Jam #1. Platformer track.
 
 ![Swinging through the Rooftops](media/shot-rooftops.png)
 
+![The Storm](media/shot-storm.png)
+
 ## How to play
 
 - Aim at a lantern and hold the left mouse button to swing. Let go to fly.
 - `A` `D` run, and pump the swing while you hang.
 - `W` climbs your line, `S` lets it out.
 - `Space` jumps. In the air it bursts toward your aim. Grabbing a new lantern gives the spark back.
-- `R` restarts, `Esc` pauses. Every key can be changed in Options. The game also plays with the keyboard only (`Shift` or `K` grapples toward the direction you hold).
+- `R` restarts, `Esc` pauses. Every key can be changed in Options. The game also plays with the keyboard only (`Shift` or `K` grapples toward the direction you hold) or a gamepad (right stick aims, RB grapples, A jumps).
+- Light a lantern in time with the music and it answers with a harmony.
 
 Each street has three stars: light the beacon, light every lantern, and beat the par time. Your fastest run comes back as a ghost to race.
 
 ## What is in it
 
 - 12 streets in 3 districts. The Rooftops teach swinging, climbing and the spark burst. The Storm adds wind, glass lanterns that crack under you, and soot wraiths. In the Clockworks the lanterns move and the dark rises behind you.
+- Night Run: a new procedural street every day. The dark chases you from the left and speeds up. How far can you get?
 - A generative score. Pads and plucks follow a chord loop for each district, and each lantern's bell is placed on the next sixteenth note.
 - Everything is made in code: geometry, textures, particles and sound. There are no downloaded assets and no network calls.
 - Options for reduced motion, screen shake, a high contrast palette, slower game speed, endless sparks, opening every level, graphics quality and key remapping.
