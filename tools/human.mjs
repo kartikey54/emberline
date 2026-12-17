@@ -48,6 +48,15 @@ while (Date.now() - t0 < 40000) {
   if (shots < 6 && Math.random() < 0.05) await pg.screenshot({ path: `tools/shots/h${lvl}-${shots++}.png` });
   await pg.waitForTimeout(25);
 }
+if (process.env.GHOST) {
+  await pg.waitForTimeout(3500);
+  console.log('ghost saved', await pg.evaluate(() => { const g = JSON.parse(localStorage.getItem('emberline.ghost.1-1') || 'null'); return g && [g.s.length, g.t]; }));
+  await pg.evaluate((i) => window.__emberline.startLevel(i), lvl);
+  await pg.waitForTimeout(1000);
+  // Do nothing; let the ghost run.
+  await pg.waitForTimeout(12000);
+  console.log('ghost replay', await pg.evaluate(() => { const g = window.__emberline.ghost; return g && { done: g.done, fin: g.w.finished, t: g.p.time, deaths: g.p.deaths }; }));
+}
 const s = await get();
 console.log('end', JSON.stringify(s.p), 'errors', errs);
 await b.close();

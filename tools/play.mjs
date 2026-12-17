@@ -20,6 +20,7 @@ for (const s of steps) {
   else if (cmd === 'up') await pg.keyboard.up(a[0]);
   else if (cmd === 'wait') await pg.waitForTimeout(+a[0]);
   else if (cmd === 'shot') await pg.screenshot({ path: out + a[0] + '.png' });
+  else if (cmd === 'evalf') console.log(JSON.stringify(await pg.evaluate((await import('node:fs')).readFileSync(a[0], 'utf8'))));
   else if (cmd === 'eval') console.log(JSON.stringify(await pg.evaluate(a.join(' '))));
   else if (cmd === 'mouse') { await pg.mouse.move(+a[0], +a[1]); }
   else if (cmd === 'mdown') await pg.mouse.down();

@@ -299,7 +299,7 @@ export class View {
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     const q = this.settings.quality;
-    const pr = Math.min(window.devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.25 : 1);
+    const pr = Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : q === 'medium' ? 1 : 0.75);
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(pr);
@@ -382,6 +382,21 @@ export class View {
     g.scale.setScalar(1.3);
     this.scene.add(g);
 
+    // Ghost of the best run: a pale, translucent Wick with a thin line.
+    const gm = new THREE.MeshBasicMaterial({ color: 0xbfd4ff, transparent: true, opacity: 0.28, depthWrite: false });
+    this.ghostG = new THREE.Group();
+    const gb = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.52, 14), gm);
+    const gf = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.flame, color: 0x9fc0ff, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.6 }));
+    gf.scale.set(0.36, 0.6, 1); gf.position.y = 0.5;
+    this.ghostG.add(gb, gf);
+    this.ghostG.scale.setScalar(1.3);
+    this.ghostG.visible = false;
+    this.scene.add(this.ghostG);
+    const glg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    this.ghostLine = new THREE.Line(glg, new THREE.LineBasicMaterial({ color: 0x9fc0ff, transparent: true, opacity: 0.35 }));
+    this.ghostLine.frustumCulled = false;
+    this.scene.add(this.ghostLine);
+
     // Aim marker and target ring.
     this.targetRing = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     this.targetRing.scale.set(1.6, 1.6, 1);
@@ -456,7 +471,7 @@ export class View {
     this.bounds = { minx, maxx, miny, maxy };
 
     const mat = cityMaterial(th.wall, this.facade, this.cityU);
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0b0d14, emissive: th.trim, emissiveIntensity: 0.55, roughness: 0.5 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0b0d14, emissive: th.trim, emissiveIntensity: 0.9, roughness: 0.5 });
     const capMat = new THREE.MeshStandardMaterial({ color: 0x14161f, roughness: 0.8 });
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x1c2030, roughness: 1 });
     const R = rng(L.id.charCodeAt(0) * 31 + L.id.charCodeAt(2));
@@ -465,8 +480,8 @@ export class View {
       const m = new THREE.Mesh(worldBox(s.w, s.h, depth), [mat, mat, roofMat, mat, mat, mat]);
       m.position.set(s.x + s.w / 2, s.y + s.h / 2, -depth / 2 + 0.9);
       this.level.add(m);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.16, 0.14, depth + 0.16), trimMat);
-      trim.position.set(s.x + s.w / 2, s.y + s.h - 0.03, -depth / 2 + 0.9);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.12, 0.12, 0.16), trimMat);
+      trim.position.set(s.x + s.w / 2, s.y + s.h - 0.04, 0.9);
       this.level.add(trim);
       if (s.h < 3) {
         const bt = trim.clone();
@@ -540,6 +555,10 @@ export class View {
       mat.emissiveIntensity = ly.ei;
       this.level.add(new THREE.Mesh(merged, mat));
     }
+    // Backdrop so gaps between far buildings never show the bright horizon.
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(this.bounds.maxx - this.bounds.minx + 600, 400), new THREE.MeshBasicMaterial({ color: th.far[0] }));
+    back.position.set((this.bounds.minx + this.bounds.maxx) / 2, -30 + this.bounds.miny * 0.3 + 36 - 200, -104);
+    this.level.add(back);
     if (th.gears) {
       const gm = new THREE.MeshStandardMaterial({ color: 0x5a3426, metalness: 0.7, roughness: 0.45, emissive: 0x2a0e08, emissiveIntensity: 0.4 });
       this.gears = [];
@@ -730,6 +749,19 @@ export class View {
     // Ember trail.
     if (p.alive && !rm && Math.random() < 0.5 + sp * 0.05) {
       this.glow.emit(px + (Math.random() - 0.5) * 0.2, py + 0.5, 0, (Math.random() - 0.5) * 0.6 - p.vx * 0.05, 0.8 + Math.random(), 0, 0.5 + Math.random() * 0.4, 0.16, 1, 0.55, 0.2, 1, 1, -1);
+    }
+
+    // Ghost.
+    const G = view.ghost;
+    this.ghostG.visible = !!(G && G.p.alive);
+    this.ghostLine.visible = !!(G && G.p.alive && G.p.att >= 0);
+    if (G) {
+      this.ghostG.position.set(G.p.x, G.p.y, -0.3);
+      if (G.p.att >= 0) {
+        const gl = G.w.lanterns[G.p.att];
+        const pa = this.ghostLine.geometry.attributes.position;
+        pa.setXYZ(0, gl.x, gl.y, -0.3); pa.setXYZ(1, G.p.x, G.p.y, -0.3); pa.needsUpdate = true;
+      }
     }
 
     // Rope.

@@ -15,7 +15,7 @@
 html, body { margin: 0; height: 100%; background: #05060c; overflow: hidden; color: var(--paper); font-family: var(--sans); user-select: none; -webkit-user-select: none; }
 canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; }
 body.menu canvas#c { cursor: default; }
-#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; zoom: var(--uis, 1); }
 .screen { position: absolute; inset: 0; display: none; pointer-events: auto; }
 .screen.on { display: flex; }
 .center { align-items: center; justify-content: center; flex-direction: column; }
@@ -88,6 +88,8 @@ body.menu canvas#c { cursor: default; }
 .sign { position: absolute; transform: translate(-50%, -100%); max-width: 340px; padding: 10px 14px; border-radius: 10px; background: rgba(10,10,20,0.72); border: 1px solid rgba(255,200,140,0.25);
   color: #f2e7d4; font-size: 15px; line-height: 1.45; text-align: center; pointer-events: none; transition: opacity .35s; box-shadow: 0 8px 30px rgba(0,0,0,0.4); }
 .sign::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: rgba(10,10,20,0.72); border-right: 1px solid rgba(255,200,140,0.25); border-bottom: 1px solid rgba(255,200,140,0.25); }
+.hint { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); padding: 8px 16px; border-radius: 20px; background: rgba(10,10,20,0.6); color: #f2e7d4; font-size: 15px; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+.hint.on { opacity: 1; }
 .fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s; }
 .fade.on { opacity: 1; }
 
@@ -141,6 +143,7 @@ h4 { grid-column: 1 / -1; margin: 16px 0 2px; font: 700 12px var(--sans); letter
     <div class="hud-tr"><div class="time" id="h-time">0.00</div><div class="par" id="h-par"></div></div>
     <div class="hud-bl"><div class="spark" id="h-spark"></div><span id="h-sparkl">Spark</span></div>
     <div class="hud-br" id="h-br"></div>
+    <div class="hint" id="h-hint"></div>
     <div id="signs"></div>
     <div class="toast" id="toast"><div class="a" id="toast-a"></div><div class="b" id="toast-b"></div></div>
   </div>

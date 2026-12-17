@@ -21,7 +21,7 @@ const DEFAULT_BINDS = {
 const reducedPref = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEFAULT_SETTINGS = {
   music: 0.6, sfx: 0.8, shake: 1, reducedMotion: reducedPref, palette: 'ember', speed: 1,
-  infiniteSparks: false, aimLine: true, quality: 'high', unlockAll: false, binds: DEFAULT_BINDS,
+  infiniteSparks: false, aimLine: true, ghost: true, quality: 'high', unlockAll: false, binds: DEFAULT_BINDS,
 };
 
 function loadSave() {
@@ -125,7 +125,13 @@ try {
   throw err;
 }
 view.setPalette(settings.palette);
-addEventListener('resize', () => view.resize());
+function uiScale() {
+  const s = Math.max(0.85, Math.min(2.2, Math.min(innerHeight / 820, innerWidth / 1300)));
+  document.documentElement.style.setProperty('--uis', s.toFixed(3));
+  return s;
+}
+let UIS = uiScale();
+addEventListener('resize', () => { view.resize(); UIS = uiScale(); });
 
 let state = 'menu'; // menu | play | pause | finishing
 let screen = 'title';
@@ -156,7 +162,7 @@ function loadLevel(i, forAttract = false) {
   sound.setRain(!forAttract && DISTRICTS[L.d].theme === 1);
   vs = { target: -1, aim: null, mouseAim: !forAttract, deadVis: 0, landSquash: 0, wave: null, bloomBoost: 0, onThunder: () => sound.play('thunder') };
   acc = 0; hitstop = 0; slowmo = 1; finishT = 0;
-  if (!forAttract) buildHud();
+  if (!forAttract) { buildHud(); startRecording(); } else { rec = null; ghost = null; }
 }
 
 function startLevel(i) {
@@ -227,11 +233,16 @@ function updateHud() {
   w.lanterns.forEach((l, i) => { if (pips[i]) pips[i].classList.toggle('lit', l.lit); });
   $('#h-spark').classList.toggle('full', p.sparks > 0);
   $('#h-br').textContent = p.deaths ? `Snuffed ${p.deaths}\u00d7  \u00b7  ${keyLabel(settings.binds.restart[0])} restarts` : `${keyLabel(settings.binds.pause[0])} pause \u00b7 ${keyLabel(settings.binds.restart[0])} restart`;
+  const hint = $('#h-hint');
+  if (p.hang) {
+    hint.innerHTML = fillTokens('Swing with {left} {right}, then press {jump} to let go, or click the next lantern.');
+    hint.classList.add('on');
+  } else hint.classList.remove('on');
   for (const s of signEls) {
     const d = Math.hypot(p.x - s.x, (p.y - s.y) * 0.6);
     const pr = view.project(s.x, s.y + 0.5);
-    s.el.style.left = `${pr.x}px`;
-    s.el.style.top = `${pr.y}px`;
+    s.el.style.left = `${pr.x / UIS}px`;
+    s.el.style.top = `${pr.y / UIS}px`;
     s.el.style.opacity = d < 13 ? 1 : 0;
   }
 }
@@ -313,7 +324,14 @@ function handleEvents(ev) {
         if (!attract) sound.play('respawn');
         view.sparkBurst(p.x, p.y + 0.4, 20, pal.lit, 4, 0.3, -2);
         break;
-      case 'miss': if (!attract) sound.play('miss'); break;
+      case 'miss': {
+        if (attract) break;
+        sound.play('miss');
+        const [ax, ay] = aimPoint();
+        const dx = ax - p.x, dy = ay - p.y, d = Math.hypot(dx, dy) || 1;
+        for (let i = 0; i < 8; i++) { const t = i / 8 * 2.2; view.glow.emit(p.x + dx / d * t, p.y + dy / d * t, 0, dx / d * 3, dy / d * 3, 0, 0.25, 0.12, 1, 0.6, 0.3, 0.6, 4, 0); }
+        break;
+      }
       case 'finish':
         if (attract && !attract.demo) { attract.doneT = 2.5; break; }
         state = 'finishing';
@@ -336,12 +354,54 @@ function tick(dt) {
     acc -= P.dt; n++;
     let inp;
     if (attract) inp = attractInput();
-    else inp = simInput();
-    if (settings.infiniteSparks && !attract) p.sparks = Math.max(p.sparks, 1);
+    else {
+      inp = simInput();
+      // Resolve aim now so the run can be recorded and replayed exactly as a ghost.
+      if (inp.grabP) inp.target = pickTarget(w, p, inp.ax, inp.ay);
+      if (inp.jumpP) inp.burstDir = [inp.ax - p.x, inp.ay - p.y];
+      if (rec && !w.finished) recordStep(inp);
+    }
+    if (settings.infiniteSparks && !attract) { p.sparks = Math.max(p.sparks, 1); if (rec) rec.assist = true; }
+    if (settings.speed !== 1 && rec) rec.assist = true;
+    if (ghost) ghostStep();
     const ev = step(w, p, inp, []);
     latched.jump = false; latched.grab = false;
     if (ev.length) handleEvents(ev);
   }
+}
+
+// ---------------- ghost of your best run ----------------
+let rec = null, ghost = null;
+const GKEY = (id) => `emberline.ghost.${id}`;
+function recordStep(inp) {
+  const b = ((inp.lx + 1) & 3) | (((inp.ly + 1) & 3) << 2) | (inp.jumpP ? 16 : 0) | (inp.jumpH ? 32 : 0) | (inp.grabP ? 64 : 0) | (inp.grabH ? 128 : 0);
+  if (inp.grabP || inp.jumpP) rec.x[rec.n] = [inp.target ?? -1, +(inp.burstDir ? inp.burstDir[0] : 0).toFixed(4), +(inp.burstDir ? inp.burstDir[1] : 0).toFixed(4)];
+  rec.s += String.fromCharCode(b + 32);
+  rec.n++;
+}
+function decodeStep(g, k) {
+  const c = g.data.s.charCodeAt(k) - 32;
+  if (!(c >= 0)) return { lx: 0, ly: 0 };
+  const x = g.data.x[k];
+  return { lx: (c & 3) - 1, ly: ((c >> 2) & 3) - 1, jumpP: !!(c & 16), jumpH: !!(c & 32), grabP: !!(c & 64), grabH: !!(c & 128),
+    ax: 0, ay: 0, target: x ? x[0] : undefined, burstDir: x ? [x[1], x[2]] : [0, 1] };
+}
+function ghostStep() {
+  if (ghost.k >= ghost.data.s.length) { ghost.done = true; return; }
+  step(ghost.w, ghost.p, decodeStep(ghost, ghost.k++), []);
+}
+function startRecording() {
+  rec = { s: '', x: {}, n: 0, assist: false };
+  ghost = null;
+  if (!settings.ghost) return;
+  try {
+    const d = JSON.parse(localStorage.getItem(GKEY(L.id)) || 'null');
+    if (d && d.s) ghost = { data: d, w: createWorld(L), p: createPlayer(L), k: 0 };
+  } catch { ghost = null; }
+}
+function saveGhostIfBest(isBest) {
+  if (!rec || rec.assist || !isBest) return;
+  try { localStorage.setItem(GKEY(L.id), JSON.stringify({ s: rec.s, x: rec.x, t: +p.time.toFixed(2) })); } catch { /* full */ }
 }
 
 // ---------------- attract mode (title background) ----------------
@@ -374,6 +434,7 @@ function finishLevel() {
     best: newBest ? +p.time.toFixed(2) : rec.best, lit: Math.max(rec.lit || 0, st.lit),
   };
   persist();
+  saveGhostIfBest(newBest);
   lastResult = { st, newBest };
   $('#res-lv').textContent = `${L.id} \u00b7 ${DISTRICTS[L.d].name}`;
   $('#res-title').textContent = L.name;
@@ -458,6 +519,7 @@ function buildOptions() {
     <div class="opt"><label>Screen shake</label>${rng('shake', 0, 1.5, 0.1)}</div>
     <div class="opt"><label>Colours<small>High contrast is colour-blind safe</small></label>${seg('palette', [['ember', 'Ember'], ['contrast', 'High contrast']])}</div>
     <div class="opt"><label>Aim line</label>${sw('aimLine')}</div>
+    <div class="opt"><label>Best-run ghost<small>Race your fastest run</small></label>${sw('ghost')}</div>
     <div class="opt"><label>Game speed<small>Slower gives more time to react</small></label>${seg('speed', [[1, '100%'], [0.85, '85%'], [0.7, '70%']])}</div>
     <div class="opt"><label>Endless sparks<small>Burst as often as you like</small></label>${sw('infiniteSparks')}</div>
     <div class="opt"><label>Open every level</label>${sw('unlockAll')}</div>
@@ -576,7 +638,23 @@ function menuKey(e) {
 
 // ---------------- main loop ----------------
 let last = performance.now();
+let slowFrames = 0, perfT = 0;
+function adaptQuality(rawDt) {
+  // Step graphics down automatically if the machine cannot hold ~45 fps.
+  if (state !== 'play') return;
+  perfT += rawDt;
+  if (rawDt > 1 / 40) slowFrames++;
+  if (perfT > 3) {
+    if (slowFrames > perfT * 30 && settings.quality !== 'low') {
+      settings.quality = settings.quality === 'high' ? 'medium' : 'low';
+      view.resize();
+      persist();
+    }
+    perfT = 0; slowFrames = 0;
+  }
+}
 function frame(now) {
+  adaptQuality((now - last) / 1000);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   clock += dt;
@@ -607,6 +685,7 @@ function frame(now) {
       vs.mouseAim = m && state === 'play';
       vs.target = p.att < 0 && p.alive ? pickTarget(w, p, ax, ay) : -1;
     }
+    vs.ghost = ghost && !ghost.done && !attract ? ghost : null;
     view.frame(dt, w, p, vs);
     sound.update(dt, Math.hypot(p.vx, p.vy), p.wind, p.att >= 0, state !== 'play' && state !== 'finishing');
     if (state === 'play' || state === 'finishing') updateHud();
@@ -635,4 +714,4 @@ requestAnimationFrame((t) => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 700);
 });
-window.__emberline = { view, project: (x, y) => view.project(x, y), get target() { return vs.target; }, get state() { return state; }, get p() { return p; }, get w() { return w; }, startLevel, LEVELS, settings };
+window.__emberline = { get ghost() { return ghost; }, view, project: (x, y) => view.project(x, y), get target() { return vs.target; }, get state() { return state; }, get p() { return p; }, get w() { return w; }, startLevel, LEVELS, settings };
