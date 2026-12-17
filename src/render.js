@@ -785,6 +785,14 @@ export class View {
     this.playerLight.position.set(px, py + 0.6, 1.5);
     this.playerLight.intensity = (p.alive ? 26 : 0) * flick;
     // Ember trail.
+    if (p.alive && !rm && sp > 11) {
+      // Speed streak: a brighter ribbon of embers that grows with speed.
+      const n = Math.min(4, Math.floor((sp - 9) / 4));
+      for (let i = 0; i < n; i++) {
+        const t = Math.random() * 0.05;
+        this.glow.emit(px - p.vx * t, py + 0.25 - p.vy * t, 0, -p.vx * 0.05, -p.vy * 0.05, 0, 0.28, 0.22 + sp * 0.006, 1, 0.75, 0.4, 0.8, 2, 0);
+      }
+    }
     if (p.alive && !rm && Math.random() < 0.5 + sp * 0.05) {
       this.glow.emit(px + (Math.random() - 0.5) * 0.2, py + 0.5, 0, (Math.random() - 0.5) * 0.6 - p.vx * 0.05, 0.8 + Math.random(), 0, 0.5 + Math.random() * 0.4, 0.16, 1, 0.55, 0.2, 1, 1, -1);
     }
