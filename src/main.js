@@ -860,4 +860,4 @@ requestAnimationFrame((t) => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 700);
 });
-window.__emberline = { sound, get ghost() { return ghost; }, view, project: (x, y) => view.project(x, y), get target() { return vs.target; }, get state() { return state; }, get p() { return p; }, get w() { return w; }, startLevel, LEVELS, settings };
+if (__DEV__) window.__emberline = { sound, get ghost() { return ghost; }, view, project: (x, y) => view.project(x, y), get target() { return vs.target; }, get state() { return state; }, get p() { return p; }, get w() { return w; }, startLevel, LEVELS, settings };
