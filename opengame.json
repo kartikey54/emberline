@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Emberline",
+  "tagline": "Swing through a dark city. Every lantern you light plays a note.",
+  "description": "Swing across a dark city on a line of fire. Every lantern you grab lights up, wakes the windows around it and rings a note on the beat, so a clean run plays a song. Twelve hand-built streets across three districts, with wind, cracking glass lanterns, soot wraiths and a rising dark.",
+  "genre": "platformer",
+  "kind": "game",
+  "build": {
+    "command": "npm run build",
+    "output": "dist"
+  },
+  "controls": [
+    "keyboard",
+    "mouse"
+  ],
+  "players": {
+    "mode": "single"
+  },
+  "requires": {
+    "renderer": "webgl2",
+    "desktopOnly": true
+  }
+}

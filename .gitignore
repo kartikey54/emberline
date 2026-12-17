@@ -3,3 +3,4 @@ tools/shots/
 .opengame/
 *.zip
 .DS_Store
+.opengame/
