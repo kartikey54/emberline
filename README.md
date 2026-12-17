@@ -4,7 +4,9 @@ The lamps in the city went out. Wick, a small candle with a red scarf, is the la
 
 You swing from lantern to lantern on a line of fire. Every lantern you grab lights up, wakes the windows around it, and rings a note on the beat. A clean run across a street plays a little song.
 
-Made for OpenGame Game Jam #1. Platformer track.
+Made for OpenGame Game Jam #1 (Platformer track). This branch adds Wick as a 3D model made with Meshy.
+
+Play it in your browser: https://kartikey54.github.io/emberline/
 
 ![Swinging through the Rooftops](media/shot-rooftops.png)
 
@@ -26,7 +28,7 @@ Each street has three stars: light the beacon, light every lantern, and beat the
 - 12 streets in 3 districts. The Rooftops teach swinging, climbing and the spark burst. The Storm adds wind, glass lanterns that crack under you, and soot wraiths. In the Clockworks the lanterns move and the dark rises behind you.
 - Night Run: a new procedural street every day. The dark chases you from the left and speeds up. How far can you get?
 - A generative score. Pads and plucks follow a chord loop for each district, and each lantern's bell is placed on the next sixteenth note.
-- Everything is made in code: geometry, textures, particles and sound. There are no downloaded assets and no network calls.
+- Wick, the hero, is a 3D model made with Meshy (see below). Everything else is made in code: the city, lanterns, particles and sound. The game makes no network calls.
 - Options for reduced motion, screen shake, a high contrast palette, slower game speed, endless sparks, opening every level, graphics quality and key remapping.
 
 ## How it is built
@@ -44,6 +46,18 @@ flowchart LR
 ```
 
 The simulation is a small deterministic module. The same code runs in the game and in a headless solver. The solver uses beam search over real inputs to prove every street can be finished, then sets the par times and records the routes the title screen plays in the background. Because the simulation is deterministic, your best run is stored as a list of inputs and replayed as a ghost.
+
+## Wick, made with Meshy
+
+![Wick on the title screen](media/meshy-title.png)
+
+1. Concept: a text prompt in Meshy's image tool gave a clean front view of Wick (`media/meshy-wick-concept.png`).
+2. Model: Meshy image to 3D (Meshy 6 Lite, free plan) turned that image into a 90,000-triangle mesh.
+3. Paint: `tools/meshy/paint.mjs` projects the concept image back onto the mesh as vertex colours, so the model wears the exact colours of its own concept. Faces that point away keep the scarf and flame but never copy the eyes; the eyes are placed on the two bumps found in the mesh's front height map (`tools/meshy/ana.mjs`).
+4. Prepare: `tools/meshy/prep.mjs` simplifies it to 16,000 triangles, and meshopt compression brings the file to 440 KB.
+5. In the game: `src/models.js` loads it before the first frame, welds it for smooth wax shading, and falls back to the old procedural candle if the file ever fails to load. Wick swings, squashes and stretches as one rigid model, and a lit portrait of him turns slowly on the title screen (`src/hero.js`).
+
+The model is under the Meshy free plan's CC BY 4.0 licence: Wick model generated with Meshy (meshy.ai).
 
 ## Run it
 
