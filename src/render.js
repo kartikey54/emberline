@@ -396,9 +396,16 @@ export class View {
     // Ghost of the best run: a pale, translucent Wick with a thin line.
     const gm = new THREE.MeshBasicMaterial({ color: 0xbfd4ff, transparent: true, opacity: 0.28, depthWrite: false });
     this.ghostG = new THREE.Group();
-    const gb = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.52, 14), gm);
+    let gb = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.52, 14), gm);
     const gf = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.flame, color: 0x9fc0ff, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.6 }));
     gf.scale.set(0.36, 0.6, 1); gf.position.y = 0.5;
+    if (MODELS.wick) {
+      // The ghost is the same Meshy Wick, pale and see-through.
+      gb = MODELS.wick.clone(true);
+      gb.scale.setScalar(0.95); gb.position.set(-0.175, -0.5, 0);
+      gb.traverse((o) => { if (o.isMesh) o.material = gm; });
+      gf.position.y = 0.62;
+    }
     this.ghostG.add(gb, gf);
     this.ghostG.scale.setScalar(1.3);
     this.ghostG.visible = false;

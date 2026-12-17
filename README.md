@@ -53,7 +53,7 @@ The simulation is a small deterministic module. The same code runs in the game a
 
 1. Concept: a text prompt in Meshy's image tool gave a clean front view of Wick (`media/meshy-wick-concept.png`).
 2. Model: Meshy image to 3D (Meshy 6 Lite, free plan) turned that image into a 90,000-triangle mesh.
-3. Paint: `tools/meshy/paint.mjs` projects the concept image back onto the mesh as vertex colours, so the model wears the exact colours of its own concept. Faces that point away keep the scarf and flame but never copy the eyes; the eyes are placed on the two bumps found in the mesh's front height map (`tools/meshy/ana.mjs`).
+3. Paint: `tools/meshy/paint.mjs` projects the concept image back onto the mesh as vertex colours, so the model wears the exact colours of its own concept. Faces that point away keep the scarf and flame but never copy the eyes. I found the two eye bumps from a height profile of the mesh (`tools/meshy/ana.mjs`) and placed bead eyes there.
 4. Prepare: `tools/meshy/prep.mjs` simplifies it to 16,000 triangles, and meshopt compression brings the file to 440 KB.
 5. In the game: `src/models.js` loads it before the first frame, welds it for smooth wax shading, and falls back to the old procedural candle if the file ever fails to load. Wick swings, squashes and stretches as one rigid model, and a lit portrait of him turns slowly on the title screen (`src/hero.js`).
 

@@ -133,6 +133,7 @@ h4 { grid-column: 1 / -1; margin: 16px 0 2px; font: 700 12px var(--sans); letter
 .reduced * { transition: none !important; }
 #hero { position: absolute; right: 5vw; bottom: 7vh; width: min(28vw, 50vh); height: min(28vw, 50vh); pointer-events: none; filter: drop-shadow(0 0 40px rgba(255,150,60,.25)); }
 @media (max-aspect-ratio: 4/3) { #hero { display: none; } }
+.credit { position: absolute; right: 5vw; bottom: 3.2vh; font-size: 12px; letter-spacing: .04em; color: rgba(216,205,184,.55); }
 #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #05060c; color: #d8cdb8; font-family: var(--serif); font-size: 22px; letter-spacing: .1em; z-index: 10; transition: opacity .6s; }
 </style>
 </head>
@@ -164,6 +165,7 @@ h4 { grid-column: 1 / -1; margin: 16px 0 2px; font: 700 12px var(--sans); letter
       <button class="btn" data-act="options">Options</button>
     </div>
     <canvas id="hero" aria-label="Wick, the last lamplighter"></canvas>
+    <div class="credit">Wick model generated with Meshy (meshy.ai), CC BY 4.0</div>
     <div class="foot">Best with mouse + keyboard. <kbd>Click</kbd> swing &middot; <kbd>A</kbd><kbd>D</kbd> move &middot; <kbd>Space</kbd> jump &middot; <kbd>Esc</kbd> pause &middot; gamepad works too</div>
   </div>
 
