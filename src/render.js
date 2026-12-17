@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P } from './sim.js';
+import { MODELS } from './models.js';
 
 const THEMES = [
   { // Rooftops: clear night, big moon.
@@ -375,7 +376,17 @@ export class View {
     halo.position.y = 0.4;
     this.flame = flame; this.halo = halo;
     const inner = new THREE.Group();
-    inner.add(body, drip, scarf, tail, e1, e2, wick);
+    if (MODELS.wick) {
+      // Meshy-made Wick: wax body, knitted scarf and bead eyes in one textured model.
+      const m = MODELS.wick.clone(true);
+      m.scale.setScalar(0.95);
+      m.position.set(-0.175, -0.5, 0); // the body axis sits right of the bbox centre (the scarf tail trails left)
+      // Wax glows faintly from within, like the procedural Wick did.
+      m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a2410); o.material.emissiveIntensity = 0.18; } });
+      inner.add(m, tail);
+      tail.visible = false;
+      flame.position.y = 0.62; this.flameK = 0.7; this.haloK = 0.4;
+    } else inner.add(body, drip, scarf, tail, e1, e2, wick);
     g.add(inner, flame, halo);
     this.playerInner = inner;
     this.player = g;
@@ -611,7 +622,22 @@ export class View {
       halo.scale.set(4 * s, 4 * s, 1);
       const hint = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: fragile ? pal.fragile : pal.unlit, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.45 }));
       hint.scale.set(1.15 * s, 1.15 * s, 1);
-      g.add(body, cap, base, ring, core, halo, hint);
+      let lamp = body, glassM = glass;
+      if (MODELS.lantern && !fragile) {
+        // Meshy-made iron lantern. Its glass glows through the texture when lit.
+        lamp = new THREE.Group();
+        const m = MODELS.lantern.clone(true);
+        m.scale.setScalar(1.25 * s);
+        m.position.y = -0.52 * s;
+        glassM = null;
+        m.traverse((o) => {
+          if (!o.isMesh) return;
+          if (!glassM) { glassM = o.material.clone(); glassM.emissiveMap = glassM.map || null; glassM.emissiveIntensity = 0.35; glassM.metalness = Math.min(glassM.metalness, 0.5); }
+          o.material = glassM;
+        });
+        lamp.add(m);
+        g.add(lamp, core, halo, hint);
+      } else g.add(body, cap, base, ring, core, halo, hint);
       // Chain up to an implied wire for hanging lanterns.
       if (!beacon) {
         const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), chainM);
@@ -624,7 +650,7 @@ export class View {
       }
       g.position.set(l.x, l.y, 0);
       this.level.add(g);
-      this.lanternViews.push({ g, body, glass, core, halo, hint, lit: 0, pulse: 0, fragile, beacon, s });
+      this.lanternViews.push({ g, body: lamp, glass: glassM, core, halo, hint, lit: 0, pulse: 0, fragile, beacon, s });
     }
   }
 
@@ -779,11 +805,11 @@ export class View {
     this.scarfTail.rotation.z = Math.sin(T * 14) * 0.25 + Math.min(1, sp / 12) * 0.4;
     const fl = p.alive ? 1 : 0;
     const flick = 0.92 + Math.sin(T * 31) * 0.05 + Math.sin(T * 17.3) * 0.04;
-    this.flame.scale.set(0.42 * flick * fl, (0.75 + stretch * 0.6) * flick * fl, 1);
+    this.flame.scale.set(0.42 * flick * fl * (this.flameK || 1), (0.75 + stretch * 0.6) * flick * fl * (this.flameK || 1), 1);
     this.flame.material.rotation = THREE.MathUtils.lerp(this.flame.material.rotation, Math.max(-0.6, Math.min(0.6, p.vx * 0.05)), 0.2);
-    this.halo.material.opacity = 0.45 * fl * flick;
-    this.playerLight.position.set(px, py + 0.6, 1.5);
-    this.playerLight.intensity = (p.alive ? 26 : 0) * flick;
+    this.halo.material.opacity = 0.45 * fl * flick * (this.haloK || 1);
+    this.playerLight.position.set(px, py + (this.haloK ? 1.0 : 0.6), this.haloK ? 2.2 : 1.5);
+    this.playerLight.intensity = (p.alive ? 26 : 0) * flick * (this.haloK ? 0.7 : 1);
     // Ember trail.
     if (p.alive && !rm && sp > 11) {
       // Speed streak: a brighter ribbon of embers that grows with speed.

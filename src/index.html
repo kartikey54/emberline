@@ -131,6 +131,8 @@ h4 { grid-column: 1 / -1; margin: 16px 0 2px; font: 700 12px var(--sans); letter
 @media (max-width: 1100px) { .districts { grid-template-columns: 1fr 1fr 1fr; gap: 10px; } .opts { grid-template-columns: 1fr; } .how { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 700px) { .panel { padding: 18px 24px; } .panel h2 { font-size: 30px; } .lvl { padding: 7px 10px; margin-bottom: 5px; } }
 .reduced * { transition: none !important; }
+#hero { position: absolute; right: 5vw; bottom: 7vh; width: min(28vw, 50vh); height: min(28vw, 50vh); pointer-events: none; filter: drop-shadow(0 0 40px rgba(255,150,60,.25)); }
+@media (max-aspect-ratio: 4/3) { #hero { display: none; } }
 #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #05060c; color: #d8cdb8; font-family: var(--serif); font-size: 22px; letter-spacing: .1em; z-index: 10; transition: opacity .6s; }
 </style>
 </head>
@@ -161,6 +163,7 @@ h4 { grid-column: 1 / -1; margin: 16px 0 2px; font: 700 12px var(--sans); letter
       <button class="btn" data-act="howto">How to play</button>
       <button class="btn" data-act="options">Options</button>
     </div>
+    <canvas id="hero" aria-label="Wick, the last lamplighter"></canvas>
     <div class="foot">Best with mouse + keyboard. <kbd>Click</kbd> swing &middot; <kbd>A</kbd><kbd>D</kbd> move &middot; <kbd>Space</kbd> jump &middot; <kbd>Esc</kbd> pause &middot; gamepad works too</div>
   </div>
 

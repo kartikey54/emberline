@@ -1,4 +1,5 @@
 // Emberline: game flow, input, HUD and menus.
+import { mountHero } from './hero.js';
 import { P, createWorld, createPlayer, step, pickTarget, stars as starsFor } from './sim.js';
 import { LEVELS, DISTRICTS } from './levels.js';
 import { View } from './render.js';
@@ -853,6 +854,7 @@ if (demo !== null && SOLUTIONS[demo]) {
   screenOn('title');
 }
 document.body.classList.toggle('reduced', settings.reducedMotion);
+mountHero($('#hero'), () => screen === 'title', () => settings.reducedMotion);
 requestAnimationFrame((t) => {
   last = t;
   requestAnimationFrame(frame);
