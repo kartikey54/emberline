@@ -5,6 +5,7 @@ import { View } from './render.js';
 import { Sound } from './audio.js';
 import SOLUTIONS from '../tools/solutions.json';
 import PARS from './pars.json';
+import { makeNightRun, daySeed } from './night.js';
 
 const $ = (s) => document.querySelector(s);
 const SAVE_KEY = 'emberline.save.v1';
@@ -56,7 +57,44 @@ let lastAimSource = 'mouse';
 let clock = 0;
 
 function bound(action, code) { return (settings.binds[action] || []).includes(code); }
-function held(action) { return (settings.binds[action] || []).some((c) => keys.has(c)); }
+function held(action) { return (settings.binds[action] || []).some((c) => keys.has(c)) || !!pad.held[action]; }
+
+// ---------------- gamepad ----------------
+// Left stick moves and climbs, right stick aims, A jumps or bursts, RB / RT / X grapple,
+// Start pauses, Back restarts. Menus: d-pad or stick to move, A to choose, B to go back.
+const pad = { held: {}, prev: {}, aim: null, active: false, nav: 0 };
+function pollPad(dt) {
+  const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+  const g = [...gps].find((x) => x && x.connected);
+  pad.held = {};
+  if (!g) { pad.active = false; return; }
+  const b = (i) => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5));
+  const ax = g.axes[0] || 0, ay = g.axes[1] || 0, rx = g.axes[2] || 0, ry = g.axes[3] || 0;
+  const h = {
+    left: ax < -0.35 || b(14), right: ax > 0.35 || b(15), up: ay < -0.5 || b(12), down: ay > 0.5 || b(13),
+    jump: b(0), grab: b(5) || b(7) || b(2), pause: b(9), restart: b(8), back: b(1),
+  };
+  const any = Object.values(h).some(Boolean) || Math.hypot(rx, ry) > 0.3;
+  if (any) { pad.active = true; lastAimSource = 'pad'; sound.init(); }
+  pad.aim = Math.hypot(rx, ry) > 0.3 ? [rx, -ry] : Math.hypot(ax, ay) > 0.35 ? [ax, -ay] : null;
+  const edge = (k) => h[k] && !pad.prev[k];
+  if (state === 'play') {
+    pad.held = h;
+    if (edge('jump')) latched.jump = true;
+    if (edge('grab')) latched.grab = true;
+    if (edge('pause')) pauseGame();
+    if (edge('restart')) restartLevel();
+  } else if (screen) {
+    pad.nav -= dt;
+    const dir = h.down ? 1 : h.up ? -1 : 0;
+    if (dir && pad.nav <= 0) { menuKey({ code: dir > 0 ? 'ArrowDown' : 'ArrowUp', preventDefault() {} }); pad.nav = 0.18; }
+    if (!dir) pad.nav = 0;
+    if (edge('jump') && document.activeElement && document.activeElement.click) document.activeElement.click();
+    if (edge('back') || edge('pause')) menuKey({ code: 'Escape', preventDefault() {} });
+  }
+  pad.prev = h;
+}
+addEventListener('gamepadconnected', () => { pad.active = true; });
 function keyLabel(code) {
   if (!code) return '?';
   const map = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'R Shift', Escape: 'Esc', ArrowLeft: '\u2190', ArrowRight: '\u2192', ArrowUp: '\u2191', ArrowDown: '\u2193', ControlLeft: 'Ctrl', AltLeft: 'Alt', Enter: 'Enter', Tab: 'Tab' };
@@ -136,6 +174,8 @@ addEventListener('resize', () => { view.resize(); UIS = uiScale(); });
 let state = 'menu'; // menu | play | pause | finishing
 let screen = 'title';
 let levelIdx = 0;
+let harmonyN = 0;
+let waiting = false, wantGrab = false, runOverT = 0, signDelay = 0;
 let L, w, p;
 let acc = 0, hitstop = 0, slowmo = 1;
 let attract = null;
@@ -154,7 +194,8 @@ function screenOn(id) {
 // ---------------- levels ----------------
 function loadLevel(i, forAttract = false) {
   levelIdx = i;
-  L = LEVELS[i];
+  L = typeof i === 'object' ? i : LEVELS[i];
+  if (typeof i === 'object') levelIdx = -1;
   w = createWorld(L);
   p = createPlayer(L);
   view.load(L, w);
@@ -162,6 +203,8 @@ function loadLevel(i, forAttract = false) {
   sound.setRain(!forAttract && DISTRICTS[L.d].theme === 1);
   vs = { target: -1, aim: null, mouseAim: !forAttract, deadVis: 0, landSquash: 0, wave: null, bloomBoost: 0, onThunder: () => sound.play('thunder') };
   acc = 0; hitstop = 0; slowmo = 1; finishT = 0;
+  harmonyN = 0;
+  waiting = !forAttract; wantGrab = false; runOverT = 0; signDelay = forAttract ? 0 : 2.4;
   if (!forAttract) { buildHud(); startRecording(); } else { rec = null; ghost = null; }
 }
 
@@ -176,8 +219,20 @@ function startLevel(i) {
     toast(`${L.id} \u00b7 ${DISTRICTS[L.d].name}`, L.name, 2200);
   });
 }
+function startNightRun() {
+  attract = null;
+  sound.init();
+  fadeThen(() => {
+    loadLevel(makeNightRun(daySeed()));
+    state = 'play';
+    screenOn(null);
+    $('#hud').classList.add('on');
+    toast(`Tonight's street \u00b7 ${new Date().toISOString().slice(0, 10)}`, 'Night Run', 2200);
+  });
+}
 function restartLevel() {
   if (!L) return;
+  if (L.endless) { startNightRun(); return; }
   fadeThen(() => { loadLevel(levelIdx); state = 'play'; screenOn(null); $('#hud').classList.add('on'); }, 160);
 }
 function pauseGame() {
@@ -208,12 +263,31 @@ function toast(a, b, ms) {
 }
 
 // ---------------- HUD ----------------
+const pops = [];
+function popText(x, y, text) {
+  const el = document.createElement('div');
+  el.className = 'pop';
+  el.textContent = text;
+  $('#signs').appendChild(el);
+  pops.push({ el, x, y, t: 0 });
+}
+function updatePops(dt) {
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const q = pops[i];
+    q.t += dt;
+    const pr = view.project(q.x, q.y + q.t * 1.2);
+    q.el.style.left = `${pr.x / UIS}px`; q.el.style.top = `${pr.y / UIS}px`;
+    q.el.style.opacity = Math.max(0, 1 - q.t / 1.1);
+    if (q.t > 1.1) { q.el.remove(); pops.splice(i, 1); }
+  }
+}
 let signEls = [];
 function buildHud() {
   $('#h-lv').textContent = `${L.id} \u00b7 ${DISTRICTS[L.d].name}`;
   $('#h-nm').textContent = L.name;
-  $('#h-pips').innerHTML = w.lanterns.map((l) => `<div class="pip ${l.type === 'fragile' ? 'fr' : ''} ${l.type === 'beacon' ? 'bc' : ''}"></div>`).join('');
-  $('#h-par').textContent = `PAR ${parOf(L).toFixed(0)}s`;
+  $('#h-lv').textContent = L.endless ? `Night Run \u00b7 best ${(save.night && save.night.best) || 0} m` : $('#h-lv').textContent;
+  $('#h-pips').innerHTML = L.endless ? '<span id="h-dist" style="font:600 18px ui-monospace,Menlo,monospace;color:#fff1dc">0 m</span>' : w.lanterns.map((l) => `<div class="pip ${l.type === 'fragile' ? 'fr' : ''} ${l.type === 'beacon' ? 'bc' : ''}"></div>`).join('');
+  $('#h-par').textContent = L.endless ? 'the dark is behind you' : `PAR ${parOf(L).toFixed(0)}s`;
   const signs = $('#signs');
   signs.innerHTML = '';
   signEls = (L.signs || []).map((s) => {
@@ -227,14 +301,21 @@ function buildHud() {
 }
 function updateHud() {
   $('#h-time').textContent = p.time.toFixed(2);
-  const par = parOf(L);
-  $('#h-par').classList.toggle('over', p.time > par);
-  const pips = $('#h-pips').children;
-  w.lanterns.forEach((l, i) => { if (pips[i]) pips[i].classList.toggle('lit', l.lit); });
+  if (L.endless) {
+    const d = $('#h-dist');
+    if (d) d.textContent = `${Math.max(0, Math.floor(p.x))} m \u00b7 ${w.lanterns.filter((l) => l.lit).length} lit`;
+  } else {
+    $('#h-par').classList.toggle('over', p.time > parOf(L));
+    const pips = $('#h-pips').children;
+    w.lanterns.forEach((l, i) => { if (pips[i]) pips[i].classList.toggle('lit', l.lit); });
+  }
   $('#h-spark').classList.toggle('full', p.sparks > 0);
   $('#h-br').textContent = p.deaths ? `Snuffed ${p.deaths}\u00d7  \u00b7  ${keyLabel(settings.binds.restart[0])} restarts` : `${keyLabel(settings.binds.pause[0])} pause \u00b7 ${keyLabel(settings.binds.restart[0])} restart`;
   const hint = $('#h-hint');
-  if (p.hang) {
+  if (waiting && !attract) {
+    hint.innerHTML = fillTokens('Move, jump or click to begin');
+    hint.classList.add('on');
+  } else if (p.hang) {
     hint.innerHTML = fillTokens('Swing with {left} {right}, then press {jump} to let go, or click the next lantern.');
     hint.classList.add('on');
   } else hint.classList.remove('on');
@@ -243,7 +324,7 @@ function updateHud() {
     const pr = view.project(s.x, s.y + 0.5);
     s.el.style.left = `${pr.x / UIS}px`;
     s.el.style.top = `${pr.y / UIS}px`;
-    s.el.style.opacity = d < 13 ? 1 : 0;
+    s.el.style.opacity = d < 13 && signDelay <= 0 ? 1 : 0;
   }
 }
 
@@ -255,6 +336,7 @@ function aimPoint() {
   }
   let dx = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
   let dy = (held('up') ? 1 : 0) - (held('down') ? 1 : 0);
+  if (lastAimSource === 'pad' && pad.aim) { dx = pad.aim[0]; dy = pad.aim[1]; }
   if (!dx && !dy) { dx = p.facing * 0.8; dy = 1; }
   return [p.x + dx * 6, p.y + dy * 6, false];
 }
@@ -282,11 +364,21 @@ function handleEvents(ev) {
         break;
       }
       case 'ignite': {
-        if (!attract) sound.play('ignite'); else sound.play('ignite');
+        sound.play('ignite');
         const l = w.lanterns[e.i];
         view.lanternViews[e.i].pulse = 1.4;
         view.sparkBurst(e.x, e.y, 46, l.type === 'beacon' ? pal.beacon : pal.lit, 10, 0.4);
         view.ringPulse(e.x, e.y, pal.lit, 4.5);
+        // Light a lantern in time with the music and it answers with a harmony.
+        if (!attract && sound.ctx) {
+          const ph = sound.eighthPhase();
+          if (ph < 0.2 || ph > 0.85) {
+            harmonyN++;
+            sound.harmony(harmonyN);
+            view.ringPulse(e.x, e.y, 0xfff4d8, 7);
+            popText(e.x, e.y + 1.2, harmonyN > 1 ? `in time \u00d7${harmonyN}` : 'in time');
+          }
+        }
         view.shake(0.28);
         if (!settings.reducedMotion) hitstop = 0.045;
         break;
@@ -315,6 +407,7 @@ function handleEvents(ev) {
         view.shake(0.3);
         break;
       case 'death':
+        if (L.endless && !attract) runOverT = 0.7;
         if (!attract) sound.play('death');
         view.puff(e.x, e.y + 0.3, 26, true);
         view.sparkBurst(e.x, e.y, 14, 0xff7030, 5, 0.25);
@@ -323,6 +416,10 @@ function handleEvents(ev) {
       case 'respawn':
         if (!attract) sound.play('respawn');
         view.sparkBurst(p.x, p.y + 0.4, 20, pal.lit, 4, 0.3, -2);
+        break;
+      case 'cut':
+        if (!attract) sound.play('release');
+        view.sparkBurst(e.x, e.y, 8, view.pal.rope, 3, 0.2);
         break;
       case 'miss': {
         if (attract) break;
@@ -336,6 +433,7 @@ function handleEvents(ev) {
         if (attract && !attract.demo) { attract.doneT = 2.5; break; }
         state = 'finishing';
         finishT = 0;
+        rec && (rec.won = true);
         sound.play('finish');
         view.shake(0.5);
         vs.wave = { x: p.x, y: p.y, r: 0 };
@@ -344,9 +442,14 @@ function handleEvents(ev) {
   }
 }
 
+function anyInput() {
+  return latched.jump || latched.grab || mouse.down || ['left', 'right', 'up', 'down', 'jump', 'grab'].some(held);
+}
 function tick(dt) {
   // Fixed-step simulation with assist speed and a short hit-stop on ignition.
   if (hitstop > 0) { hitstop -= dt; return; }
+  // The clock starts on the player's first input, not on load.
+  if (waiting && !attract) { if (anyInput()) waiting = false; else return; }
   const scale = (attract ? 1 : settings.speed) * slowmo;
   acc += dt * scale;
   let n = 0;
@@ -356,8 +459,16 @@ function tick(dt) {
     if (attract) inp = attractInput();
     else {
       inp = simInput();
+      // A grab held through a miss catches the aimed lantern as soon as it is in reach.
+      if (!inp.grabH) wantGrab = false;
+      if (inp.grabP && p.att < 0 && pickTarget(w, p, inp.ax, inp.ay) < 0) wantGrab = true;
+      if (wantGrab && !inp.grabP && p.att < 0 && p.alive && inp.grabH) {
+        const t = pickTarget(w, p, inp.ax, inp.ay);
+        if (t >= 0) { inp.grabP = true; inp.target = t; wantGrab = false; }
+      }
+      if (p.att >= 0) wantGrab = false;
       // Resolve aim now so the run can be recorded and replayed exactly as a ghost.
-      if (inp.grabP) inp.target = pickTarget(w, p, inp.ax, inp.ay);
+      if (inp.grabP && inp.target === undefined) inp.target = pickTarget(w, p, inp.ax, inp.ay);
       if (inp.jumpP) inp.burstDir = [inp.ax - p.x, inp.ay - p.y];
       if (rec && !w.finished) recordStep(inp);
     }
@@ -425,10 +536,37 @@ function attractInput() {
 }
 
 // ---------------- results ----------------
+function assisted() { return settings.speed !== 1 || settings.infiniteSparks || (rec && rec.assist); }
+function finishNight(won) {
+  const dist = Math.max(0, Math.floor(won ? L.lanterns[L.lanterns.length - 1][0] : p.x));
+  const lit = w.lanterns.filter((l) => l.lit).length;
+  save.night = save.night || { best: 0, lit: 0 };
+  const isBest = !assisted() && dist > (save.night.best || 0);
+  if (isBest) { save.night.best = dist; save.night.lit = lit; }
+  persist();
+  $('#res-lv').textContent = `Night Run \u00b7 street ${L.seed}`;
+  $('#res-title').textContent = won ? 'You outran the dark' : 'The dark caught you';
+  const cells = [
+    [true, ICON.flame(), 'Distance', `${dist} m${isBest ? ' \u00b7 best' : ''}`],
+    [lit > 0, ICON.lantern(), 'Lanterns lit', `${lit}`],
+    [true, ICON.clock(), 'Time', `${p.time.toFixed(1)}s`],
+  ];
+  $('#res-grid').innerHTML = cells.map((c) => `<div class="res-star got">${c[1]}<div class="l">${c[2]}</div><div class="v">${c[3]}</div></div>`).join('');
+  $('#res-note').textContent = `Your best tonight: ${save.night.best} m. A new street is built every day.`;
+  const nb = document.querySelector('#results [data-act=next]');
+  nb.textContent = 'Run again';
+  document.querySelector('#results [data-act=restart]').style.display = 'none';
+  screenOn('results');
+  $('#hud').classList.remove('on');
+  state = 'menu';
+}
 function finishLevel() {
+  if (L.endless) { finishNight(true); return; }
   const st = starsFor({ par: parOf(L) }, w, p);
+  // Assist options still count for the beacon and lantern stars, not for par or best time.
+  if (assisted()) st.par = false;
   const rec = save.levels[L.id] || {};
-  const newBest = !rec.best || p.time < rec.best;
+  const newBest = !assisted() && (!rec.best || p.time < rec.best);
   save.levels[L.id] = {
     done: true, all: rec.all || st.all, par: rec.par || st.par,
     best: newBest ? +p.time.toFixed(2) : rec.best, lit: Math.max(rec.lit || 0, st.lit),
@@ -447,9 +585,11 @@ function finishLevel() {
   const els = [...document.querySelectorAll('#res-grid .res-star')];
   cells.forEach((c, i) => setTimeout(() => { if (c[0]) { els[i].classList.add('got'); sound.play('star', { i }); } }, 350 + i * 320));
   const isLast = levelIdx === LEVELS.length - 1;
-  $('#res-note').textContent = p.deaths ? `Snuffed out ${p.deaths} time${p.deaths > 1 ? 's' : ''}. The city waited.` : 'Not a single misstep.';
+  const harm = harmonyN ? ` ${harmonyN} lantern${harmonyN > 1 ? 's' : ''} lit in time with the music.` : '';
+  $('#res-note').textContent = (assisted() ? 'Assist options were on: par and best time are not counted.' : p.deaths ? `Snuffed out ${p.deaths} time${p.deaths > 1 ? 's' : ''}. The city waited.` : 'Not a single misstep.') + harm;
   const nb = document.querySelector('#results [data-act=next]');
   nb.textContent = isLast ? 'See the city' : 'Next level';
+  document.querySelector('#results [data-act=restart]').style.display = '';
   screenOn('results');
   $('#hud').classList.remove('on');
   state = 'menu';
@@ -464,7 +604,7 @@ function showEnding() {
     time += r.best || 0;
     starsN += (r.done ? 1 : 0) + (r.all ? 1 : 0) + (r.par ? 1 : 0);
   }
-  $('#end-stats').innerHTML = `<div><b>${done}/${LEVELS.length}</b><span>Districts streets</span></div><div><b>${starsN}/${LEVELS.length * 3}</b><span>Stars</span></div><div><b>${time.toFixed(1)}s</b><span>Best times total</span></div>`;
+  $('#end-stats').innerHTML = `<div><b>${done}/${LEVELS.length}</b><span>Streets lit</span></div><div><b>${starsN}/${LEVELS.length * 3}</b><span>Stars</span></div><div><b>${time.toFixed(1)}s</b><span>Best times total</span></div>`;
   screenOn('ending');
   vs.camTarget = null;
 }
@@ -583,8 +723,10 @@ function go(act, el) {
     case 'resume': resume(); break;
     case 'restart': restartLevel(); break;
     case 'title': toTitle(); break;
+    case 'night': startNightRun(); break;
     case 'next':
-      if (levelIdx >= LEVELS.length - 1) showEnding();
+      if (L && L.endless) startNightRun();
+      else if (levelIdx >= LEVELS.length - 1) showEnding();
       else startLevel(levelIdx + 1);
       break;
     case 'resetkeys': settings.binds = JSON.parse(JSON.stringify(DEFAULT_BINDS)); persist(); buildOptions(); break;
@@ -656,6 +798,7 @@ function adaptQuality(rawDt) {
 function frame(now) {
   adaptQuality((now - last) / 1000);
   const dt = Math.min(0.05, (now - last) / 1000);
+  pollPad(dt);
   last = now;
   clock += dt;
   if (state === 'play' || state === 'finishing' || attract) tick(dt);
@@ -671,6 +814,8 @@ function frame(now) {
   }
   if (state === 'menu' && vs.wave) vs.wave.r += dt * 30;
 
+  if (signDelay > 0) signDelay -= dt;
+  if (runOverT > 0 && state === 'play') { runOverT -= dt; if (runOverT <= 0) finishNight(false); }
   vs.deadVis = p && !p.alive ? 0 : 1;
   vs.landSquash = Math.max(0, (vs.landSquash || 0) - dt * 6);
   if (p) {
@@ -686,9 +831,10 @@ function frame(now) {
       vs.target = p.att < 0 && p.alive ? pickTarget(w, p, ax, ay) : -1;
     }
     vs.ghost = ghost && !ghost.done && !attract ? ghost : null;
+    vs.beat = settings.reducedMotion ? 0 : sound.beatPulse();
     view.frame(dt, w, p, vs);
     sound.update(dt, Math.hypot(p.vx, p.vy), p.wind, p.att >= 0, state !== 'play' && state !== 'finishing');
-    if (state === 'play' || state === 'finishing') updateHud();
+    if (state === 'play' || state === 'finishing') { updateHud(); updatePops(dt); }
   }
   requestAnimationFrame(frame);
 }

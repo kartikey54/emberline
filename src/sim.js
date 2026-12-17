@@ -14,6 +14,7 @@ export const P = {
   range: 11.5,
   minRope: 1.4,
   reel: 8,
+  softRope: 7.5,
   pump: 11,
   pumpMax: 12,
   maxSpeed: 28,
@@ -53,6 +54,8 @@ export function createWorld(L) {
     winds: (L.winds || []).map((w) => ({ x: w[0], y: w[1], w: w[2], h: w[3], fx: w[4], fy: w[5] })),
     killY: L.killY ?? -12,
     rise: L.rise || 0,
+    chase: L.chase || null,
+    chaseX: L.chase ? L.start[0] - L.chase.gap : -1e9,
     riseDelay: L.riseDelay ?? 2,
     t: 0,
     finished: false,
@@ -215,6 +218,11 @@ export function step(w, p, inp, ev = []) {
   }
   for (const s of w.shades) posAt(s, w.t);
   if (w.rise && w.t > w.riseDelay) w.killY += w.rise * dt;
+  if (w.chase && w.t > w.chase.delay && p.alive && !w.finished) {
+    // The dark sweeps in from the left, faster over time, never too far behind.
+    const sp = Math.min(w.chase.max, w.chase.v0 + (w.t - w.chase.delay) * w.chase.acc);
+    w.chaseX = Math.max(w.chaseX + sp * dt, p.x - w.chase.lag);
+  }
 
   if (!p.alive) {
     p.deadT -= dt;
@@ -251,7 +259,10 @@ export function step(w, p, inp, ev = []) {
   if (p.att >= 0) {
     const l = w.lanterns[p.att];
     p.attT += dt;
-    if (l.type === 'fragile') {
+    // A line that stays cut by a rooftop gives way instead of pinning you to the wall.
+    if (!lineClear(w, p.x, p.y, l.x, l.y)) p.blockT = (p.blockT || 0) + dt; else p.blockT = 0;
+    if (p.blockT > 0.15 && !p.hang) { p.blockT = 0; release(p, ev, false); ev.push({ e: 'cut', x: p.x, y: p.y }); }
+    if (p.att >= 0 && l.type === 'fragile') {
       l.hold += dt;
       if (l.hold >= P.fragileHold) {
         l.broken = P.fragileRespawn;
@@ -317,6 +328,8 @@ export function step(w, p, inp, ev = []) {
     const ly = inp.ly || 0;
     if (ly > 0.3) p.rope = Math.max(P.minRope, p.rope - P.reel * dt);
     else if (ly < -0.3) p.rope = Math.min(P.range, p.rope + P.reel * dt);
+    // Long lines draw in to a comfortable swing length unless you let them out.
+    else if (p.rope > P.softRope) p.rope = Math.max(P.softRope, p.rope - P.reel * 0.9 * dt);
   } else if (p.ground) {
     if (ix) {
       if (p.vx * ix > P.maxRun) {
@@ -382,6 +395,7 @@ export function step(w, p, inp, ev = []) {
     if (dx * dx + dy * dy < rr * rr) { die(w, p, ev, 'shade'); return ev; }
   }
   if (p.y < w.killY) { die(w, p, ev, 'fall'); return ev; }
+  if (p.x < w.chaseX) { die(w, p, ev, 'dark'); return ev; }
 
   const b = w.lanterns.find((l) => l.type === 'beacon');
   if (b && !w.finished && Math.hypot(p.x - b.x, p.y - b.y) < 1.2) {

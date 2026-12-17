@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build": "node build.mjs",
-    "solve": "node tools/solve.mjs all --beam 300"
+    "solve": "node tools/solve.mjs all --beam 800"
   },
   "keywords": [],
   "author": "",

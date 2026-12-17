@@ -12,7 +12,7 @@ import { P } from './sim.js';
 const THEMES = [
   { // Rooftops: clear night, big moon.
     skyTop: 0x05081a, skyMid: 0x141c44, skyLow: 0x3a3360, fog: 0x10142e,
-    wall: 0x232a44, trim: 0x9fb8ff, far: [0x161b38, 0x1d2247, 0x262a55], moon: 1, rain: 0, gears: 0,
+    wall: 0x2e3758, trim: 0x9fb8ff, far: [0x10142a, 0x141936, 0x191e40], moon: 1, rain: 0, gears: 0,
     hemiSky: 0x6070b0, hemiGround: 0x120c18, ambient: 0.55,
   },
   { // Storm: low clouds, rain, lightning.
@@ -229,7 +229,7 @@ const VignetteShader = {
     void main(){ vec4 c = texture2D(tDiffuse, vUv);
       vec2 q = vUv - 0.5; float v = smoothstep(0.95, 0.25, length(q * vec2(1.1, 1.0)));
       c.rgb *= mix(1.0, 0.35 + 0.65 * v, uVig);
-      c.rgb += (h(vUv * 900.0 + uTime) - 0.5) * 0.035 * uGrain;
+      c.rgb += (h(vUv * 900.0 + uTime) - 0.5) * 0.014 * uGrain;
       c.rgb = mix(c.rgb, vec3(0.85, 0.9, 1.0), uFlash);
       gl_FragColor = c; }`,
 };
@@ -648,7 +648,34 @@ export class View {
   }
 
   buildWinds(w) {
-    this.windViews = w.winds.map((z) => ({ z, acc: 0 }));
+    this.windViews = w.winds.map((z) => {
+      const f = Math.hypot(z.fx, z.fy) || 1;
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uDir: { value: new THREE.Vector2(z.fx / f, z.fy / f) }, uSize: { value: new THREE.Vector2(z.w, z.h) }, uMove: { value: 1 } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float uTime, uMove; uniform vec2 uDir, uSize; varying vec2 vUv;
+          float h(float n){ return fract(sin(n) * 43758.5453); }
+          void main(){
+            vec2 p = vUv * uSize;
+            vec2 n = vec2(-uDir.y, uDir.x);
+            float along = dot(p, uDir) - uTime * 7.0 * uMove;
+            float across = dot(p, n);
+            float lane = floor(across / 1.1);
+            float off = h(lane * 7.13) * 10.0;
+            float spd = 0.7 + h(lane * 3.1) * 0.6;
+            float streak = smoothstep(0.12, 0.0, abs(fract(across / 1.1) - 0.5));
+            float ph = fract((along * spd + off) / 4.5);
+            float dash = smoothstep(0.0, 0.1, ph) * smoothstep(0.45, 0.2, ph);
+            float edge = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x) * smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
+            float a = (0.035 + streak * dash * 0.3) * edge;
+            gl_FragColor = vec4(vec3(0.55, 0.8, 1.0) * a * 1.4, a); }`,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.h), mat);
+      m.position.set(z.x + z.w / 2, z.y + z.h / 2, -0.4);
+      this.level.add(m);
+      return { z, acc: 0, mat };
+    });
   }
 
   buildDark(w) {
@@ -672,6 +699,17 @@ export class View {
     this.dark.position.set((this.bounds.minx + this.bounds.maxx) / 2, 0, 1.6);
     this.dark.renderOrder = 6;
     this.level.add(this.dark);
+    this.chase = null;
+    if (this.L.chase) {
+      const cm = mat.clone();
+      cm.uniforms.uCol.value = new THREE.Color(0x8a3cff);
+      cm.uniforms.uRise.value = 1;
+      this.chase = new THREE.Mesh(new THREE.PlaneGeometry(400, 60), cm);
+      this.chase.rotation.z = -Math.PI / 2;
+      this.chase.renderOrder = 6;
+      this.level.add(this.chase);
+    }
+    if (!this.L.rise) { mat.uniforms.uCol.value.set(0x1a2040); }
   }
 
   snapCamera(x, y) {
@@ -804,12 +842,16 @@ export class View {
       const breath = 0.9 + 0.1 * Math.sin(T * 2.2 + i);
       const baseCol = v.fragile ? pal.fragile : pal.unlit;
       v.glass.emissive.set(l.lit ? (v.beacon ? pal.beacon : pal.lit) : baseCol);
-      v.glass.emissiveIntensity = l.lit ? 2.2 * breath + v.pulse * 3 : 0.35;
+      const inRange = p.alive && Math.hypot(l.x - px, l.y - py) <= P.range;
+      const beat = view.beat || 0;
+      v.glass.emissiveIntensity = l.lit ? 2.0 * breath + beat * 0.8 + v.pulse * 3 : inRange ? 1.1 : 0.55;
       v.glass.opacity = broken ? 0.15 : 0.95;
       v.core.material.opacity = (v.lit * 0.9 + v.pulse) * (broken ? 0.1 : 1);
-      v.halo.material.opacity = (0.1 + v.lit * 0.5 * breath + v.pulse * 0.6) * (broken ? 0.2 : 1);
-      v.halo.scale.setScalar((4 + v.pulse * 3) * v.s);
-      v.hint.material.opacity = l.lit ? 0 : broken ? 0.1 : 0.35 + 0.15 * Math.sin(T * 3 + i);
+      if (!l.lit) v.halo.material.color.set(v.fragile ? pal.fragile : pal.unlit); else v.halo.material.color.set(v.beacon ? pal.beacon : pal.lit);
+      v.halo.material.opacity = (l.lit ? 0.1 + v.lit * 0.5 * breath + beat * 0.15 + v.pulse * 0.6 : inRange ? 0.32 : 0.14) * (broken ? 0.2 : 1);
+      v.halo.scale.setScalar((l.lit ? 4 + beat * 0.5 : 2.6) * v.s + v.pulse * 3);
+      v.hint.material.opacity = l.lit ? 0 : broken ? 0.1 : inRange ? 0.85 : 0.3 + 0.1 * Math.sin(T * 3 + i);
+      v.hint.scale.setScalar((inRange && !l.lit ? 1.3 + 0.08 * Math.sin(T * 5 + i) : 1.15) * v.s);
       if (v.fragile && p.att === i) {
         const k = l.hold / P.fragileHold;
         v.body.position.x = (Math.random() - 0.5) * 0.08 * k;
@@ -819,7 +861,8 @@ export class View {
       if (l.lit && !broken) litList.push([l.x, l.y, v.beacon ? 1.4 : 1]);
     });
 
-    // City windows wake up around lit lanterns.
+    // City windows wake up around the lit lanterns nearest the camera.
+    litList.sort((a, b) => Math.hypot(a[0] - this.camLook.x, a[1] - this.camLook.y) - Math.hypot(b[0] - this.camLook.x, b[1] - this.camLook.y));
     const U = this.cityU.uLit.value;
     for (let i = 0; i < MAXLIT; i++) {
       const s = litList[i];
@@ -827,7 +870,6 @@ export class View {
     }
 
     // Pool of real point lights on the lit lanterns nearest the camera.
-    litList.sort((a, b) => Math.hypot(a[0] - this.camLook.x, a[1] - this.camLook.y) - Math.hypot(b[0] - this.camLook.x, b[1] - this.camLook.y));
     this.lights.forEach((L, i) => {
       const s = litList[i];
       if (s) { L.position.set(s[0], s[1], 2.2); L.intensity = 20 * Math.min(1.1, s[2]); L.color.set(pal.lit); } else L.intensity = 0;
@@ -865,6 +907,7 @@ export class View {
     });
 
     // Wind streaks.
+    for (const wv of this.windViews) { wv.mat.uniforms.uTime.value = T; wv.mat.uniforms.uMove.value = rm ? 0.25 : 1; }
     if (!rm) for (const wv of this.windViews) {
       const z = wv.z;
       wv.acc += dt * (z.w * z.h) * 0.06;
@@ -879,6 +922,11 @@ export class View {
     // Rising dark / abyss.
     this.dark.position.y = w.killY - 30 + 60 * 0.08 + 0.3;
     this.dark.material.uniforms.uTime.value = T;
+    if (this.chase) {
+      // Plane is rotated so its glowing top edge faces right, at the chase line.
+      this.chase.position.set(w.chaseX - 25.2, this.camLook.y, 1.7);
+      this.chase.material.uniforms.uTime.value = T;
+    }
 
     // Gears.
     for (const g of this.gears) g.rotation.z += g.userData.spin * dt;

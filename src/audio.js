@@ -201,6 +201,28 @@ export class Sound {
     }
   }
 
+  // Position inside the current eighth note, 0..1 (0 = on the grid).
+  eighthPhase() {
+    if (!this.ctx || !this.nextBeat) return 0.5;
+    const len = 60 / this.bpm / 2;
+    const ph = ((this.ctx.currentTime - (this.nextBeat - len * 2)) / len) % 1;
+    return ph < 0 ? ph + 1 : ph;
+  }
+  harmony(n) {
+    const K = KEYS[this.theme];
+    const t = this.quant();
+    this.bell(K.root + 24 + K.scale[(n + 2) % 5], t, 0.1);
+    this.bell(K.root + 31 + K.scale[(n + 4) % 5] - 7, t + 0.02, 0.07);
+  }
+
+  // 1 on each beat, decaying to 0, for visuals that breathe with the music.
+  beatPulse() {
+    if (!this.ctx || !this.nextBeat) return 0;
+    const len = 60 / this.bpm;
+    const ph = ((this.ctx.currentTime - (this.nextBeat - len)) / len) % 1;
+    return Math.exp(-Math.max(0, ph) * 5);
+  }
+
   update(dt, speed, wind, attached, paused) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

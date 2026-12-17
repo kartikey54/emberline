@@ -17,10 +17,10 @@ export const LEVELS = [
   {
     id: '1-1', name: 'First Light', d: 0,
     start: [0, 0.4], killY: -7,
-    solids: [roof(-10, 6, 0), roof(8.5, 17, 0.6), roof(19, 25, 2.2), roof(36, 47, 0.5), roof(67, 78, 1), block(73, 1, 77, 2.2)],
-    lanterns: [[31, 9, CP], [53, 8.5], [61, 9.5], [69, 10], [75.5, 4, B]],
-    signs: [[-1, 3, 'move', 'Run with {left} {right}. Jump with {jump}.'], [22, 6, 'grab', 'Aim at a lantern and hold {click} to swing on it.'], [41, 5.5, 'chain', 'Let go near the top of the swing, then grab the next one.'], [72, 3.5, 'goal', 'Reach the beacon to wake the street.']],
-    route: [[0, 1], [25, 3], [31, 1], [40, 3], [53, 2], [61, 3], [69, 4], [75.5, 4]],
+    solids: [roof(-10, 5, 0), roof(12.5, 22, -1.8), roof(24.5, 32, -0.6), roof(42, 50, 0.5), roof(67, 78, 1), block(73, 1, 77, 2.2)],
+    lanterns: [[9.5, 7.5, CP], [37, 9], [55, 8.5], [63, 9.5], [69, 10], [75.5, 4, B]],
+    signs: [[0, 3.2, 'grab', 'Aim at the lantern and hold {click} to swing on it. Let go to fly.'], [16, 1.5, 'move', 'Run with {left} {right}. Jump with {jump}.'], [45, 4, 'chain', 'Let go near the top of a swing. Keep the button held and you catch the next lantern.'], [70.5, 4.5, 'goal', 'Light the beacon to wake the street.']],
+    route: [[0, 1], [9.5, 2], [16, 2], [28, 2.5], [37, 3], [46, 2], [55, 3], [63, 3], [69, 4], [75.5, 4]],
     par: 22,
   },
   {

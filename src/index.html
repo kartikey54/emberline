@@ -90,6 +90,7 @@ body.menu canvas#c { cursor: default; }
 .sign::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: rgba(10,10,20,0.72); border-right: 1px solid rgba(255,200,140,0.25); border-bottom: 1px solid rgba(255,200,140,0.25); }
 .hint { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); padding: 8px 16px; border-radius: 20px; background: rgba(10,10,20,0.6); color: #f2e7d4; font-size: 15px; opacity: 0; transition: opacity .3s; white-space: nowrap; }
 .hint.on { opacity: 1; }
+.pop { position: absolute; transform: translate(-50%, -100%); font: italic 600 17px var(--serif); color: #fff1cf; text-shadow: 0 0 12px rgba(255,190,90,0.9); pointer-events: none; white-space: nowrap; }
 .fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s; }
 .fade.on { opacity: 1; }
 
@@ -136,6 +137,8 @@ h4 { grid-column: 1 / -1; margin: 16px 0 2px; font: 700 12px var(--sans); letter
 <body class="menu">
 <canvas id="c"></canvas>
 <div id="boot">lighting the wick&hellip;</div>
+<div id="touch" style="display:none;position:fixed;inset:0;z-index:20;background:#05060c;color:#f2e7d4;align-items:center;justify-content:center;text-align:center;padding:30px;font-family:var(--serif);font-size:22px;line-height:1.5">Emberline is made for a desktop browser with a mouse and keyboard (a gamepad works too).<br>Please open it on a computer.</div>
+<script>if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) document.getElementById('touch').style.display = 'flex';</script>
 <div id="ui">
   <div id="hud">
     <div class="hud-tl"><div class="lv" id="h-lv"></div><div class="nm" id="h-nm"></div></div>
@@ -154,10 +157,11 @@ h4 { grid-column: 1 / -1; margin: 16px 0 2px; font: 700 12px var(--sans); letter
     <div class="menu-list" id="title-menu">
       <button class="btn primary" data-act="play">Play</button>
       <button class="btn" data-act="levels">Choose level</button>
+      <button class="btn" data-act="night">Night Run <span style="opacity:.55;font-weight:500;letter-spacing:.05em;text-transform:none">&middot; a new street every day</span></button>
       <button class="btn" data-act="howto">How to play</button>
       <button class="btn" data-act="options">Options</button>
     </div>
-    <div class="foot">Best with mouse + keyboard. <kbd>Click</kbd> swing &middot; <kbd>A</kbd><kbd>D</kbd> move &middot; <kbd>Space</kbd> jump &middot; <kbd>Esc</kbd> pause</div>
+    <div class="foot">Best with mouse + keyboard. <kbd>Click</kbd> swing &middot; <kbd>A</kbd><kbd>D</kbd> move &middot; <kbd>Space</kbd> jump &middot; <kbd>Esc</kbd> pause &middot; gamepad works too</div>
   </div>
 
   <div class="screen center scrim" id="levels">
