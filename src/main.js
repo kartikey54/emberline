@@ -398,7 +398,8 @@ function handleEvents(ev) {
           const s = 4 + Math.random() * 6, a = Math.atan2(-e.dy, -e.dx) + (Math.random() - 0.5) * 1.2;
           view.glow.emit(e.x, e.y, 0, Math.cos(a) * s, Math.sin(a) * s, 0, 0.4 + Math.random() * 0.3, 0.3, 1, 0.75, 0.35, 1, 3, 0);
         }
-        view.ringPulse(e.x, e.y, 0xffe0a0, 3);
+        // No ring over Wick in the first half second of a run: the spawn frame stays clean; later bursts get a short ring.
+        if (p.time > 0.5) view.ringPulse(e.x, e.y, 0xffe0a0, 3, 0.35);
         view.kickDir(-e.dx, -e.dy, 0.25);
         view.shake(0.15);
         break;

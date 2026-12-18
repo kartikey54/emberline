@@ -350,6 +350,15 @@ export class View {
   }
 
   buildPlayer() {
+    // Cool moonlit rim on the hero's silhouette so the warm Wick separates from the dark streets.
+    const addRim = (mat) => {
+      mat.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.4);
+          totalEmissiveRadiance += vec3(0.55, 0.7, 1.0) * rimF * 1.1;`);
+      };
+      mat.customProgramCacheKey = () => 'wick-rim';
+    };
     const g = new THREE.Group();
     const wax = new THREE.MeshStandardMaterial({ color: 0xf3e6cc, roughness: 0.6, emissive: 0x3a2410, emissiveIntensity: 0.6 });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.52, 18), wax);
@@ -382,7 +391,7 @@ export class View {
       m.scale.setScalar(0.95);
       m.position.set(-0.175, -0.5, 0); // the body axis sits right of the bbox centre (the scarf tail trails left)
       // Wax glows faintly from within, like the procedural Wick did.
-      m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a2410); o.material.emissiveIntensity = 0.18; } });
+      m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a2410); o.material.emissiveIntensity = 0.18; addRim(o.material); } });
       inner.add(m, tail);
       tail.visible = false;
       flame.position.y = 0.62; this.flameK = 0.7; this.haloK = 0.4;
@@ -771,10 +780,10 @@ export class View {
       this.smoke.emit(x, y, 0.3, Math.cos(a) * s, Math.sin(a) * s + 0.8, 0, 0.6 + Math.random() * 0.6, 0.9 + Math.random() * 0.9, v, v * 0.9, v * 1.1, dark ? 0.75 : 0.35, 2, -1.2);
     }
   }
-  ringPulse(x, y, col, size = 6) {
+  ringPulse(x, y, col, size = 6, life = 0.55) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
     s.position.set(x, y, 0.3);
-    s.userData = { t: 0, size, life: 0.55 };
+    s.userData = { t: 0, size, life };
     s.scale.set(0.5, 0.5, 1);
     this.level.add(s);
     (this.rings ||= []).push(s);
