@@ -307,8 +307,8 @@ export class View {
     this.composer.setSize(w, h);
     this.bloom.resolution.set(w * pr * 0.5, h * pr * 0.5);
     this.camera.aspect = w / h;
-    // Keep roughly 30 m of world visible across, but never less than 18 m tall.
-    const visH = Math.max(18, 30 / this.camera.aspect);
+    // Keep roughly 24 m of world visible across (still more than the 11.5 m grapple range each way), never less than 14.4 m tall.
+    const visH = Math.max(14.4, 24 / this.camera.aspect);
     this.camDist = visH / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     this.camera.updateProjectionMatrix();
     this.uScale.value = (h * pr) / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
@@ -390,7 +390,10 @@ export class View {
     g.add(inner, flame, halo);
     this.playerInner = inner;
     this.player = g;
-    g.scale.setScalar(1.3);
+    // The Meshy Wick is drawn larger so the hero reads in play; lift him so his base stays where the smaller candle stood.
+    const heroS = MODELS.wick ? 1.65 : 1.3;
+    this.heroLift = (heroS - 1.3) * 0.5;
+    g.scale.setScalar(heroS);
     this.scene.add(g);
 
     // Ghost of the best run: a pale, translucent Wick with a thin line.
@@ -407,7 +410,7 @@ export class View {
       gf.position.y = 0.62;
     }
     this.ghostG.add(gb, gf);
-    this.ghostG.scale.setScalar(1.3);
+    this.ghostG.scale.setScalar(heroS);
     this.ghostG.visible = false;
     this.scene.add(this.ghostG);
     const glg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
@@ -799,7 +802,7 @@ export class View {
 
     // Player.
     const px = p.x, py = p.y;
-    this.player.position.set(px, py, 0);
+    this.player.position.set(px, py + this.heroLift, 0);
     this.player.visible = p.alive || view.deadVis > 0;
     const sp = Math.hypot(p.vx, p.vy);
     const stretch = Math.min(0.35, sp / 60);
@@ -835,7 +838,7 @@ export class View {
     this.ghostG.visible = !!(G && G.p.alive);
     this.ghostLine.visible = !!(G && G.p.alive && G.p.att >= 0);
     if (G) {
-      this.ghostG.position.set(G.p.x, G.p.y, -0.3);
+      this.ghostG.position.set(G.p.x, G.p.y + this.heroLift, -0.3);
       if (G.p.att >= 0) {
         const gl = G.w.lanterns[G.p.att];
         const pa = this.ghostLine.geometry.attributes.position;
