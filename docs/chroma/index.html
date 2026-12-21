@@ -91,6 +91,14 @@ body.menu canvas#c { cursor: default; }
 .hud-br { position: absolute; bottom: 20px; right: 22px; font-size: 14px; color: #b8b0c6; letter-spacing: .05em; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
 .toast { position: absolute; left: 50%; top: 26%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: 0; transition: opacity .6s; }
 .toast.on { opacity: 1; }
+.story { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(760px, 86vw); text-align: center; pointer-events: none; opacity: 0; transition: opacity .9s; z-index: 4;
+  font: italic 400 clamp(20px, 1.9vw, 30px)/1.45 var(--serif); color: #fff1dc; text-shadow: 0 0 18px rgba(0,0,0,0.9), 0 0 30px rgba(255,170,80,0.35); }
+.story.on { opacity: 1; }
+.story.low { top: 78%; }
+.story.sky { top: 14%; font-size: clamp(24px, 2.3vw, 38px); }
+.skip { position: fixed; right: 28px; bottom: 22px; font: 600 12px var(--sans); letter-spacing: .2em; text-transform: uppercase; color: #c9b48f; opacity: 0; transition: opacity .6s; pointer-events: none; z-index: 4; }
+.skip.on { opacity: .75; }
+.res-story { margin: 8px 0 0; font: italic 17px var(--serif); color: #e9d9bd; text-align: center; }
 .toast .a { font: 700 13px var(--sans); letter-spacing: .3em; color: #c9b48f; text-transform: uppercase; }
 .toast .b { font-family: var(--serif); font-size: clamp(40px, 5vw, 72px); color: #fff3df; text-shadow: 0 0 24px rgba(255,170,80,0.6); }
 .sign { position: absolute; transform: translate(-50%, -100%); max-width: 340px; padding: 10px 14px; border-radius: 10px; background: rgba(10,10,20,0.72); border: 1px solid rgba(255,200,140,0.25);
@@ -155,6 +163,7 @@ h4 { grid-column: 1 / -1; margin: 16px 0 2px; font: 700 12px var(--sans); letter
 <div id="touch" style="display:none;position:fixed;inset:0;z-index:20;background:#05060c;color:#f2e7d4;align-items:center;justify-content:center;text-align:center;padding:30px;font-family:var(--serif);font-size:22px;line-height:1.5">Emberline is made for a desktop browser with a mouse and keyboard (a gamepad works too).<br>Please open it on a computer.</div>
 <script>if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) document.getElementById('touch').style.display = 'flex';</script>
 <div id="ui">
+  <div class="story" id="story"></div><div class="skip" id="skip">Any key skips</div>
   <div id="hud">
     <div class="hud-tl"><div class="lv" id="h-lv"></div><div class="nm" id="h-nm"></div></div>
     <div class="hud-tc" id="h-pips"></div>
@@ -228,6 +237,7 @@ h4 { grid-column: 1 / -1; margin: 16px 0 2px; font: 700 12px var(--sans); letter
       <div class="res-grid" id="res-grid"></div>
       <div class="res-tune" id="res-tune"></div>
       <div class="sub" id="res-note" style="margin:10px 0 0"></div>
+      <div class="res-story" id="res-story"></div>
       <div class="row">
         <button class="btn primary" data-act="next">Next level</button>
         <button class="btn" data-act="restart">Try again</button>
