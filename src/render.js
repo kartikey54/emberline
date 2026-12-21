@@ -595,11 +595,12 @@ export class View {
       // hub, at a speed set by its size, and neighbours turn the other way.
       this.gears = [];
       const mats = {
-        brass: new THREE.MeshStandardMaterial({ color: 0x8a6a2a, metalness: 0.45, roughness: 0.45, emissive: 0x5a3410, emissiveIntensity: 0.8 }),
-        copper: new THREE.MeshStandardMaterial({ color: 0x8a4428, metalness: 0.45, roughness: 0.5, emissive: 0x5a2010, emissiveIntensity: 0.8 }),
+        brass: new THREE.MeshStandardMaterial({ color: 0xa07a30, metalness: 0.2, roughness: 0.5, emissive: 0x5a3410, emissiveIntensity: 0.45 }),
+        copper: new THREE.MeshStandardMaterial({ color: 0x9a5030, metalness: 0.2, roughness: 0.55, emissive: 0x5a2010, emissiveIntensity: 0.45 }),
         iron: new THREE.MeshStandardMaterial({ color: 0x3a3436, metalness: 0.4, roughness: 0.6, emissive: 0x2a1610, emissiveIntensity: 0.6 }),
       };
-      const DIR = { big: 1, top: -1, bottom: -1, mid: -1, right: 1, topright: 1 };
+      // The big back gear stays still: front gears covered part of it, so its cut edge would show if it turned.
+      const DIR = { big: 0, top: -1, bottom: -1, mid: 1, right: 1, topright: 1 };
       const n = 7 + Math.floor((this.bounds.maxy - this.bounds.miny) / 15);
       for (let i = 0; i < n; i++) {
         const c = MODELS.gears.clone(true);
@@ -612,7 +613,7 @@ export class View {
         const k = (R() < 0.5 ? -1 : 1) * (0.25 + R() * 0.25);
         c.traverse((o) => {
           if (o.isMesh) o.material = mats[o.material.name] || mats.iron;
-          if (o.userData && o.userData.gear && !o.isMesh) { o.userData.spin = k * (DIR[o.userData.name] || 1) * 0.35 / (o.userData.r || 0.3); this.gears.push(o); }
+          if (o.userData && o.userData.gear && !o.isMesh) { o.userData.spin = k * (DIR[o.userData.name] ?? 1) * 0.35 / (o.userData.r || 0.3); this.gears.push(o); }
         });
         this.level.add(c);
       }

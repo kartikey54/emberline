@@ -80,7 +80,7 @@ Concepts from Meshy's image tool: [soot wraith](media/meshy-wraith-concept.png),
 
 - **The beacon (every street).** The panes sit just inside the hex frame of the head. The script measures the frame line for each side and height band, and a face sitting clearly inside it is glass. The glass is its own part, so it lights up when you reach the end of the street. 80,506 triangles to 5,000, 21 KB.
 - **Soot wraiths (the Storm).** The hazards that were dark blobs are now hooded wraiths. The hood opening (front faces inside the hood rim) is split off as a black void, and the eyes glow out of it. A cold violet rim light keeps the dark cloak readable against the night, and the ring still shows the exact reach of the hazard. 122,974 triangles to 5,000, 21 KB.
-- **Gear clusters (the Clockworks).** Meshy fused six gears and a bracket into one mesh. The script finds each hub from a height map of the front, and gives each face to the front-most gear whose circle holds it. Each gear becomes its own part with its pivot on the hub, so in the game every gear turns on its own axle, smaller gears faster, neighbours the other way. 239,756 triangles to 4,998, 30 KB.
+- **Gear clusters (the Clockworks).** Meshy fused six gears and a bracket into one mesh. The script finds each hub from a height map of the front, and gives each face to the front-most gear whose circle holds it. Each gear becomes its own part with its pivot on the hub, so in the game the front gears turn on their own axles, smaller gears faster, neighbours the other way (the big back gear stays still, because the front gears hid part of it). 239,756 triangles to 4,998, 30 KB.
 
 ![The beacon: glass and iron split](media/meshy-beacon-views.png)
 
