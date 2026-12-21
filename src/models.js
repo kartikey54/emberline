@@ -1,4 +1,6 @@
-// Meshy-made models: Wick, the hero, and the iron street lantern.
+// Meshy-made models: Wick, the hero, the iron street lantern, and one set piece per
+// district: the street beacon (every street), soot wraiths (the Storm) and gear clusters
+// (the Clockworks).
 // Loaded once before the game starts. If a file fails to load, the game
 // falls back to the procedural shapes, so it always stays playable.
 import * as THREE from 'three';
@@ -6,9 +8,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const MODELS = { wick: null, lantern: null };
-// The lantern has two parts (iron frame, glass panes); render.js lights the glass on its own.
-const MODEL_FILES = { lantern: 'models/lantern.glb' };
+export const MODELS = { wick: null, lantern: null, beacon: null, gears: null, wraith: null };
+// The lantern and the beacon have two parts (iron frame, glass panes); render.js lights the
+// glass on its own. The gear cluster has one node per gear (pivot at the hub) so each gear
+// turns. The wraith has a cloak and the dark void inside its hood.
+const MODEL_FILES = { wick: 'models/wick.glb', lantern: 'models/lantern.glb', beacon: 'models/beacon.glb', gears: 'models/gears.glb', wraith: 'models/wraith.glb' };
 
 // Normalise a model: centre it on x/z, put its base at y = 0 and scale it to a target height.
 function fit(root, height) {
@@ -48,14 +52,36 @@ function prepHard(scene) {
   return scene;
 }
 
+// Each gear node keeps its hub in extras (quantization moves node origins). Re-pivot every
+// gear on a group placed at its hub, which the renderer spins about z.
+function gearPivots(scene) {
+  scene.updateMatrixWorld(true);
+  const gears = [];
+  scene.traverse((o) => { if (o.userData && o.userData.gear && o.userData.hub) gears.push(o); });
+  for (const n of gears) {
+    const pivot = new THREE.Group();
+    pivot.position.set(n.userData.hub[0], n.userData.hub[1], n.userData.hub[2] || 0);
+    pivot.userData = { gear: true, r: n.userData.r, name: n.name };
+    scene.add(pivot);
+    pivot.updateMatrixWorld(true);
+    pivot.attach(n);
+  }
+  return scene;
+}
+
 export async function loadModels(onProgress) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const load = (url) => new Promise((res) => loader.load(url, (g) => res(g.scene), undefined, (e) => { console.warn('model load failed', url, e && e.message); res(null); }));
+  const names = Object.keys(MODEL_FILES);
   let done = 0;
-  const tick = (x) => { done++; onProgress && onProgress(done / 2); return x; };
-  const [wick, lantern] = await Promise.all(['models/wick.glb', MODEL_FILES.lantern].map((u) => (u ? load(u) : Promise.resolve(null)).then(tick)));
-  if (wick) MODELS.wick = fit(prep(wick), 1);
-  if (lantern) MODELS.lantern = fit(prepHard(lantern), 1);
+  const tick = (x) => { done++; onProgress && onProgress(done / names.length); return x; };
+  const got = await Promise.all(names.map((k) => load(MODEL_FILES[k]).then(tick)));
+  const G = Object.fromEntries(names.map((k, i) => [k, got[i]]));
+  if (G.wick) MODELS.wick = fit(prep(G.wick), 1);
+  if (G.lantern) MODELS.lantern = fit(prepHard(G.lantern), 1);
+  if (G.beacon) MODELS.beacon = fit(prepHard(G.beacon), 1);
+  if (G.wraith) MODELS.wraith = fit(prep(G.wraith), 1);
+  if (G.gears) MODELS.gears = fit(gearPivots(prepHard(G.gears)), 1);
   return MODELS;
 }

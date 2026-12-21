@@ -4,7 +4,7 @@ The lamps in the city went out. Wick, a small candle with a red scarf, is the la
 
 You swing from lantern to lantern on a line of fire. Every lantern you grab lights up, wakes the windows around it, and rings a note on the beat. A clean run across a street plays a little song.
 
-Made for OpenGame Game Jam #1 (Platformer track). This branch adds Wick and the street lanterns as 3D models made with Meshy.
+First made for OpenGame Game Jam #1 (Platformer track). Wick, the street lanterns, the beacon at the end of every street, the soot wraiths of the Storm and the gears of the Clockworks are 3D models made with Meshy.
 
 Play it in your browser: https://kartikey54.github.io/emberline/
 
@@ -28,7 +28,7 @@ Each street has three stars: light the beacon, light every lantern, and beat the
 - 12 streets in 3 districts. The Rooftops teach swinging, climbing and the spark burst. The Storm adds wind, glass lanterns that crack under you, and soot wraiths. In the Clockworks the lanterns move and the dark rises behind you.
 - Night Run: a new procedural street every day. The dark chases you from the left and speeds up. How far can you get?
 - A generative score. Pads and plucks follow a chord loop for each district, and each lantern's bell is placed on the next sixteenth note.
-- Wick, the hero, and the iron lanterns you swing from are 3D models made with Meshy (see below). Everything else is made in code: the city, particles and sound. The game makes no network calls.
+- Wick, the hero, the iron lanterns you swing from, the beacon you light at the end of each street, the soot wraiths and the Clockworks gears are 3D models made with Meshy (see below). Everything else is made in code: the city, particles and sound. The game makes no network calls.
 - Options for reduced motion, screen shake, a high contrast palette, slower game speed, endless sparks, opening every level, graphics quality and key remapping.
 
 ## How it is built
@@ -56,6 +56,7 @@ The simulation is a small deterministic module. The same code runs in the game a
 3. Paint: `tools/meshy/paint.mjs` projects the concept image back onto the mesh as vertex colours, so the model wears the exact colours of its own concept. Faces that point away keep the scarf and flame but never copy the eyes. I found the two eye bumps from a height profile of the mesh (`tools/meshy/ana.mjs`) and placed bead eyes there.
 4. Prepare: `tools/meshy/prep.mjs` simplifies it to 16,000 triangles, and meshopt compression brings the file to 440 KB.
 5. In the game: `src/models.js` loads it before the first frame, welds it for smooth wax shading, and falls back to the old procedural candle if the file ever fails to load. Wick swings, squashes and stretches as one rigid model, and a lit portrait of him turns slowly on the title screen (`src/hero.js`).
+6. Clean the scarf: front projection left a pink smear on the wax next to the scarf. `tools/meshy/scarf.mjs` decides scarf or wax for each face from its height, the scarf's tail and how far the face stands out from the body, then repaints it with the scarf red or the wax colour. Each vertex keeps its own brightness, so the knit and the drips stay.
 
 ## The lanterns, made with Meshy
 
@@ -71,7 +72,27 @@ Every street has a dozen or more lanterns, so the lantern is the object you look
 
 ![Meshy lanterns in the Clockworks](media/meshy-lanterns-in-play.png)
 
-Both models are under the Meshy free plan's CC BY 4.0 licence: Wick and lantern models generated with Meshy (meshy.ai).
+## A set piece for every district, made with Meshy
+
+The Storm and the Clockworks now each have their own Meshy set piece, and every street ends at a Meshy beacon. All three came from the same steps as the lantern: a concept from Meshy's image tool (the beacon used the lantern concept as a style reference, so the iron matches), Meshy image to 3D (Meshy 6 Lite, free plan), then `tools/meshy/setpiece.mjs` simplifies each one to 5,000 triangles and splits it into parts by shape, because the free plan mesh has no texture.
+
+Concepts from Meshy's image tool: [soot wraith](media/meshy-wraith-concept.png), [gear cluster](media/meshy-gears-concept.png), [beacon](media/meshy-beacon-concept.png).
+
+- **The beacon (every street).** The panes sit just inside the hex frame of the head. The script measures the frame line for each side and height band, and a face sitting clearly inside it is glass. The glass is its own part, so it lights up when you reach the end of the street. 80,506 triangles to 5,000, 21 KB.
+- **Soot wraiths (the Storm).** The hazards that were dark blobs are now hooded wraiths. The hood opening (front faces inside the hood rim) is split off as a black void, and the eyes glow out of it. A cold violet rim light keeps the dark cloak readable against the night, and the ring still shows the exact reach of the hazard. 122,974 triangles to 5,000, 21 KB.
+- **Gear clusters (the Clockworks).** Meshy fused six gears and a bracket into one mesh. The script finds each hub from a height map of the front, and gives each face to the front-most gear whose circle holds it. Each gear becomes its own part with its pivot on the hub, so in the game every gear turns on its own axle, smaller gears faster, neighbours the other way. 239,756 triangles to 4,998, 30 KB.
+
+![The beacon: glass and iron split](media/meshy-beacon-views.png)
+
+![The gear cluster: each gear its own part](media/meshy-gears-views.png)
+
+![The soot wraith: cloak and the void inside the hood](media/meshy-wraith-views.png)
+
+![Soot wraiths in the Storm](media/meshy-wraiths-in-play.png)
+
+![Gear clusters in the Clockworks](media/meshy-gears-in-play.png)
+
+All Meshy models are under the Meshy free plan's CC BY 4.0 licence: Wick, lantern, beacon, soot wraith and gear models generated with Meshy (meshy.ai).
 
 ## Run it
 

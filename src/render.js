@@ -1,5 +1,6 @@
 // Emberline renderer: Three.js 2.5D scene, procedural textures, particles,
-// bloom. Everything is generated in code; no external assets.
+// bloom. The city is generated in code; Wick, the lanterns, the beacon, the soot wraiths
+// and the Clockworks gears are Meshy-made models (models.js), with code fallbacks.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -589,7 +590,33 @@ export class View {
     const back = new THREE.Mesh(new THREE.PlaneGeometry(this.bounds.maxx - this.bounds.minx + 600, 400), new THREE.MeshBasicMaterial({ color: th.far[0] }));
     back.position.set((this.bounds.minx + this.bounds.maxx) / 2, -30 + this.bounds.miny * 0.3 + 36 - 200, -104);
     this.level.add(back);
-    if (th.gears) {
+    if (th.gears && MODELS.gears) {
+      // Meshy-made gear clusters on the walls behind the street. Each gear turns on its own
+      // hub, at a speed set by its size, and neighbours turn the other way.
+      this.gears = [];
+      const mats = {
+        brass: new THREE.MeshStandardMaterial({ color: 0x8a6a2a, metalness: 0.45, roughness: 0.45, emissive: 0x5a3410, emissiveIntensity: 0.8 }),
+        copper: new THREE.MeshStandardMaterial({ color: 0x8a4428, metalness: 0.45, roughness: 0.5, emissive: 0x5a2010, emissiveIntensity: 0.8 }),
+        iron: new THREE.MeshStandardMaterial({ color: 0x3a3436, metalness: 0.4, roughness: 0.6, emissive: 0x2a1610, emissiveIntensity: 0.6 }),
+      };
+      const DIR = { big: 1, top: -1, bottom: -1, mid: -1, right: 1, topright: 1 };
+      const n = 7 + Math.floor((this.bounds.maxy - this.bounds.miny) / 15);
+      for (let i = 0; i < n; i++) {
+        const c = MODELS.gears.clone(true);
+        const sc = 6 + R() * 5;
+        c.scale.setScalar(sc);
+        c.rotation.z = (R() - 0.5) * 0.6;
+        const t = (i + 0.2 + R() * 0.6) / n;
+        // Between the street and the far city, over the height of the street, so they read in play.
+        c.position.set(this.bounds.minx - 10 + t * (this.bounds.maxx - this.bounds.minx + 20), this.bounds.miny + 2 + R() * (this.bounds.maxy - this.bounds.miny + 6), -8 - R() * 6);
+        const k = (R() < 0.5 ? -1 : 1) * (0.25 + R() * 0.25);
+        c.traverse((o) => {
+          if (o.isMesh) o.material = mats[o.material.name] || mats.iron;
+          if (o.userData && o.userData.gear && !o.isMesh) { o.userData.spin = k * (DIR[o.userData.name] || 1) * 0.35 / (o.userData.r || 0.3); this.gears.push(o); }
+        });
+        this.level.add(c);
+      }
+    } else if (th.gears) {
       const gm = new THREE.MeshStandardMaterial({ color: 0x5a3426, metalness: 0.7, roughness: 0.45, emissive: 0x2a0e08, emissiveIntensity: 0.4 });
       this.gears = [];
       for (let i = 0; i < 9; i++) {
@@ -642,7 +669,18 @@ export class View {
       const hint = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.ring, color: fragile ? pal.fragile : pal.unlit, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.45 }));
       hint.scale.set(1.15 * s, 1.15 * s, 1);
       let lamp = body, glassM = glass;
-      if (MODELS.lantern && !fragile) {
+      const meshyBeacon = beacon && MODELS.beacon;
+      if (meshyBeacon) {
+        // Meshy-made street beacon: a spiked hex head on a fluted post, the same iron as the
+        // lanterns. Its glass lights up when you reach the end of the street.
+        lamp = new THREE.Group();
+        const m = MODELS.beacon.clone(true);
+        m.scale.setScalar(3.6);
+        m.position.y = -1.98; // glass centre (55% up the model) on the grab point
+        m.traverse((o) => { if (o.isMesh) o.material = o.material.name === 'glass' ? glassM : capM; });
+        lamp.add(m);
+        g.add(lamp, core, halo, hint);
+      } else if (MODELS.lantern && !fragile) {
         // Meshy-made iron lantern: the iron frame shares one material, each lantern gets its
         // own glass so it can light up on its own.
         lamp = new THREE.Group();
@@ -662,7 +700,7 @@ export class View {
         const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), chainM);
         chain.position.y = 1.3;
         g.add(chain);
-      } else {
+      } else if (!meshyBeacon) {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 3, 8), capM);
         post.position.y = -2.1;
         g.add(post);
@@ -675,6 +713,20 @@ export class View {
 
   buildShades(w) {
     this.shadeViews = [];
+    if (MODELS.wraith && !this.wraithSoot) {
+      // Soot: near-black cloth with a cold violet rim (the shade colour), so the wraith's
+      // silhouette reads against the night without lighting it up.
+      this.wraithSoot = new THREE.MeshStandardMaterial({ color: 0x15121a, roughness: 0.95, metalness: 0 });
+      this.wraithSoot.onBeforeCompile = (sh) => {
+        sh.uniforms.uRim = this.wraithRim = { value: new THREE.Color(this.pal.shade) };
+        sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
+          totalEmissiveRadiance += uRim * rimF * 0.9;`);
+      };
+      this.wraithSoot.customProgramCacheKey = () => 'wraith-rim';
+      this.wraithVoid = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    }
+    if (this.wraithRim) this.wraithRim.value.set(this.pal.shade);
     for (const sh of w.shades) {
       const g = new THREE.Group();
       const dark = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.glow, color: 0x000000, transparent: true, opacity: 0.95, depthWrite: false }));
@@ -683,12 +735,26 @@ export class View {
       rim.scale.set(sh.r * 2.3, sh.r * 2.3, 1);
       const eyeM = new THREE.SpriteMaterial({ map: this.tex.glow, color: 0xff5a8a, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
       const e1 = new THREE.Sprite(eyeM), e2 = new THREE.Sprite(eyeM);
-      e1.scale.set(0.42, 0.42, 1); e2.scale.set(0.42, 0.42, 1);
+      let eyeS = 0.42, body = null;
       e1.position.set(-0.22, 0.12, 0.1); e2.position.set(0.22, 0.12, 0.1);
-      g.add(dark, rim, e1, e2);
+      if (MODELS.wraith) {
+        // Meshy-made soot wraith: a hooded cloak with a dark void for a face. The eyes glow out
+        // of the two holes in the void; the ring still marks the exact reach of the hazard.
+        const H = sh.r * 2.6;
+        const m = MODELS.wraith.clone(true);
+        m.scale.setScalar(H);
+        m.position.y = -H * 0.5;
+        m.traverse((o) => { if (o.isMesh) o.material = o.material.name === 'void' ? this.wraithVoid : this.wraithSoot; });
+        body = new THREE.Group(); body.add(m);
+        dark.material.opacity = 0.7;
+        eyeS = 0.26;
+        e1.position.set(-0.041 * H, 0.322 * H, 0.37 * H); e2.position.set(0.041 * H, 0.322 * H, 0.37 * H);
+        g.add(dark, body, rim, e1, e2);
+      } else g.add(dark, rim, e1, e2);
+      e1.scale.set(eyeS, eyeS, 1); e2.scale.set(eyeS, eyeS, 1);
       g.position.set(sh.x, sh.y, 0.2);
       this.level.add(g);
-      this.shadeViews.push({ g, rim, e1, e2 });
+      this.shadeViews.push({ g, rim, e1, e2, eyeS, body });
     }
   }
 
@@ -952,7 +1018,8 @@ export class View {
       v.rim.material.rotation = T * 0.7 + i;
       v.rim.material.color.set(pal.shade);
       const blink = Math.sin(T * 1.3 + i * 2) > 0.97 ? 0.1 : 1;
-      v.e1.scale.y = 0.42 * blink; v.e2.scale.y = 0.42 * blink;
+      v.e1.scale.y = v.eyeS * blink; v.e2.scale.y = v.eyeS * blink;
+      if (v.body && !rm) { v.body.rotation.y = Math.sin(T * 0.9 + i) * 0.35; v.body.rotation.z = Math.sin(T * 1.7 + i * 2) * 0.06; v.body.position.y = Math.sin(T * 2.1 + i) * 0.08; }
       if (Math.random() < (rm ? 0.2 : 0.6)) {
         const a = Math.random() * Math.PI * 2;
         this.smoke.emit(sh.x + Math.cos(a) * sh.r * 0.8, sh.y + Math.sin(a) * sh.r * 0.8, 0, Math.cos(a) * 0.6, Math.sin(a) * 0.6 + 0.4, 0, 0.8, 0.9, 0.05, 0.02, 0.08, 0.8, 1, -0.5);
