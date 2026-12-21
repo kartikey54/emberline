@@ -643,16 +643,16 @@ export class View {
       hint.scale.set(1.15 * s, 1.15 * s, 1);
       let lamp = body, glassM = glass;
       if (MODELS.lantern && !fragile) {
-        // Meshy-made iron lantern. Its glass glows through the texture when lit.
+        // Meshy-made iron lantern: the iron frame shares one material, each lantern gets its
+        // own glass so it can light up on its own.
         lamp = new THREE.Group();
         const m = MODELS.lantern.clone(true);
         m.scale.setScalar(1.25 * s);
-        m.position.y = -0.52 * s;
-        glassM = null;
+        m.position.y = -0.62 * s;
+        glassM = glass;
         m.traverse((o) => {
           if (!o.isMesh) return;
-          if (!glassM) { glassM = o.material.clone(); glassM.emissiveMap = glassM.map || null; glassM.emissiveIntensity = 0.35; glassM.metalness = Math.min(glassM.metalness, 0.5); }
-          o.material = glassM;
+          o.material = o.material.name === 'glass' ? glassM : capM;
         });
         lamp.add(m);
         g.add(lamp, core, halo, hint);

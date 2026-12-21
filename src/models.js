@@ -1,14 +1,14 @@
-// Meshy-made models: Wick, the hero (the street lantern slot is ready for a second model).
+// Meshy-made models: Wick, the hero, and the iron street lantern.
 // Loaded once before the game starts. If a file fails to load, the game
 // falls back to the procedural shapes, so it always stays playable.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const MODELS = { wick: null, lantern: null };
-// The lantern slot is wired in render.js; it stays procedural until a Meshy lantern file is added here.
-const MODEL_FILES = { lantern: null };
+// The lantern has two parts (iron frame, glass panes); render.js lights the glass on its own.
+const MODEL_FILES = { lantern: 'models/lantern.glb' };
 
 // Normalise a model: centre it on x/z, put its base at y = 0 and scale it to a target height.
 function fit(root, height) {
@@ -36,6 +36,18 @@ function prep(scene) {
   return scene;
 }
 
+// Hard-edged props: keep the hex edges sharp with a crease angle instead of smooth welding.
+function prepHard(scene) {
+  scene.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = false; o.receiveShadow = false;
+      const g = o.geometry.clone(); g.deleteAttribute('normal');
+      o.geometry = toCreasedNormals(g, Math.PI / 5);
+    }
+  });
+  return scene;
+}
+
 export async function loadModels(onProgress) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -44,6 +56,6 @@ export async function loadModels(onProgress) {
   const tick = (x) => { done++; onProgress && onProgress(done / 2); return x; };
   const [wick, lantern] = await Promise.all(['models/wick.glb', MODEL_FILES.lantern].map((u) => (u ? load(u) : Promise.resolve(null)).then(tick)));
   if (wick) MODELS.wick = fit(prep(wick), 1);
-  if (lantern) MODELS.lantern = fit(prep(lantern), 1);
+  if (lantern) MODELS.lantern = fit(prepHard(lantern), 1);
   return MODELS;
 }

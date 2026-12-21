@@ -4,7 +4,7 @@ The lamps in the city went out. Wick, a small candle with a red scarf, is the la
 
 You swing from lantern to lantern on a line of fire. Every lantern you grab lights up, wakes the windows around it, and rings a note on the beat. A clean run across a street plays a little song.
 
-Made for OpenGame Game Jam #1 (Platformer track). This branch adds Wick as a 3D model made with Meshy.
+Made for OpenGame Game Jam #1 (Platformer track). This branch adds Wick and the street lanterns as 3D models made with Meshy.
 
 Play it in your browser: https://kartikey54.github.io/emberline/
 
@@ -28,7 +28,7 @@ Each street has three stars: light the beacon, light every lantern, and beat the
 - 12 streets in 3 districts. The Rooftops teach swinging, climbing and the spark burst. The Storm adds wind, glass lanterns that crack under you, and soot wraiths. In the Clockworks the lanterns move and the dark rises behind you.
 - Night Run: a new procedural street every day. The dark chases you from the left and speeds up. How far can you get?
 - A generative score. Pads and plucks follow a chord loop for each district, and each lantern's bell is placed on the next sixteenth note.
-- Wick, the hero, is a 3D model made with Meshy (see below). Everything else is made in code: the city, lanterns, particles and sound. The game makes no network calls.
+- Wick, the hero, and the iron lanterns you swing from are 3D models made with Meshy (see below). Everything else is made in code: the city, particles and sound. The game makes no network calls.
 - Options for reduced motion, screen shake, a high contrast palette, slower game speed, endless sparks, opening every level, graphics quality and key remapping.
 
 ## How it is built
@@ -57,7 +57,21 @@ The simulation is a small deterministic module. The same code runs in the game a
 4. Prepare: `tools/meshy/prep.mjs` simplifies it to 16,000 triangles, and meshopt compression brings the file to 440 KB.
 5. In the game: `src/models.js` loads it before the first frame, welds it for smooth wax shading, and falls back to the old procedural candle if the file ever fails to load. Wick swings, squashes and stretches as one rigid model, and a lit portrait of him turns slowly on the title screen (`src/hero.js`).
 
-The model is under the Meshy free plan's CC BY 4.0 licence: Wick model generated with Meshy (meshy.ai).
+## The lanterns, made with Meshy
+
+Every street has a dozen or more lanterns, so the lantern is the object you look at most after Wick.
+
+![The Meshy lantern from four sides, iron and glass split](media/meshy-lantern-views.png)
+
+1. Concept: Meshy's image tool gave a hexagonal iron lantern with frosted glass and a candle inside (`media/meshy-lantern-concept.png`).
+2. Model: Meshy image to 3D (Meshy 6 Lite, free plan) made an 83,000-triangle mesh.
+3. Iron and glass: the free plan mesh has no texture, so `tools/meshy/lantern.mjs` finds the glass from the shape. For each upright face on the body it measures how far the face sits from the lantern's axis along its own normal. The panes sit about 5 cm inside the frame, so the faces fall into two clean groups. The glass and the iron become two separate parts.
+4. Prepare: simplified to 5,000 triangles and meshopt-compressed to 23 KB.
+5. In the game: every lantern shares the iron, and each one gets its own glass. When you grab a lantern, its glass lights up on the beat inside the dark frame. Hex edges keep a crease angle so the iron reads as forged metal. Glass lanterns in the Storm stay procedural on purpose: they crack, and a different shape tells you that.
+
+![Meshy lanterns in the Clockworks](media/meshy-lanterns-in-play.png)
+
+Both models are under the Meshy free plan's CC BY 4.0 licence: Wick and lantern models generated with Meshy (meshy.ai).
 
 ## Run it
 
